@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理后台 - 校园报修系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .main-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 0;
+            margin-bottom: 30px;
+        }
+        .sidebar {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .sidebar .nav-link {
+            color: #495057;
+            padding: 12px 15px;
+            margin-bottom: 5px;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+        }
+        .sidebar .nav-link:hover {
+            background-color: #f8f9fa;
+            color: #667eea;
+        }
+        .sidebar .nav-link.active {
+            background-color: #667eea;
+            color: white;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+            transition: transform 0.3s ease;
+        }
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+        .stat-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: white;
+            margin-bottom: 15px;
+        }
+        .stat-icon.primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .stat-icon.success {
+            background: linear-gradient(135deg, #56ab2f 0%, #a8e063 100%);
+        }
+        .stat-icon.warning {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+        .stat-icon.info {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+        .chart-container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+            height: 400px;
+        }
+        .recent-repairs {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            padding: 20px;
+        }
+        .repair-item {
+            padding: 15px;
+            border-bottom: 1px solid #e9ecef;
+            transition: background-color 0.3s ease;
+        }
+        .repair-item:hover {
+            background-color: #f8f9fa;
+        }
+        .repair-item:last-child {
+            border-bottom: none;
+        }
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .status-pending {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        .status-processing {
+            background-color: #cfe2ff;
+            color: #084298;
+        }
+        .status-completed {
+            background-color: #d1e7dd;
+            color: #0f5132;
+        }
+        .status-confirmed {
+            background-color: #d1e7dd;
+            color: #0f5132;
+        }
+    </style>
+</head>
+<body>
+    <!-- 头部导航 -->
+    <header class="main-header">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <h1><i class="bi bi-tools"></i> 校园报修系统 - 管理后台</h1>
+                <div class="d-flex align-items-center">
+                    <span class="me-3">欢迎，<span th:text="${user.nickname}"></span></span>
+                    <a href="/logout" class="btn btn-outline-light btn-sm">退出登录</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要内容 -->
+    <main class="container">
+        <div class="row">
+            <!-- 左侧菜单 -->
+            <div class="col-md-3">
+                <div class="sidebar">
+                    <h5 class="mb-3"><i class="bi bi-gear"></i> 管理菜单</h5>
+                    <nav class="nav flex-column">
+                        <a class="nav-link active" href="/admin">
+                            <i class="bi bi-speedometer2"></i> 数据概览
+                        </a>
+                        <a class="nav-link" href="/admin/users">
+                            <i class="bi bi-people"></i> 用户管理
+                        </a>
+                        <a class="nav-link" href="/admin/locations">
+                            <i class="bi bi-building"></i> 楼宇管理
+                        </a>
+                        <a class="nav-link" href="/admin/fault-types">
+                            <i class="bi bi-tags"></i> 故障类型管理
+                        </a>
+                        <a class="nav-link" href="/admin/statistics">
+                            <i class="bi bi-graph-up"></i> 报修统计
+                        </a>
+                    </nav>
+                </div>
+            </div>
+
+            <!-- 右侧内容 -->
+            <div class="col-md-9">
+                <!-- 统计卡片 -->
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon primary">
+                                <i class="bi bi-clipboard-check"></i>
+                            </div>
+                            <h3 id="totalRepairs">0</h3>
+                            <p class="text-muted mb-0">总报修数</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon warning">
+                                <i class="bi bi-clock"></i>
+                            </div>
+                            <h3 id="pendingRepairs">0</h3>
+                            <p class="text-muted mb-0">待处理</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon info">
+                                <i class="bi bi-wrench"></i>
+                            </div>
+                            <h3 id="processingRepairs">0</h3>
+                            <p class="text-muted mb-0">处理中</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon success">
+                                <i class="bi bi-check-circle"></i>
+                            </div>
+                            <h3 id="completedRepairs">0</h3>
+                            <p class="text-muted mb-0">已完成</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 图表和最近报修 -->
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="chart-container">
+                            <h5 class="mb-3"><i class="bi bi-graph-up"></i> 报修趋势图</h5>
+                            <canvas id="repairChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="recent-repairs">
+                            <h5 class="mb-3"><i class="bi bi-clock-history"></i> 最近报修</h5>
+                            <div id="recentRepairs">
+                                <div class="text-center text-muted">
+                                    <i class="bi bi-inbox"></i>
+                                    <p>暂无报修记录</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 系统状态 -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header bg-primary text-white">
+                                <h5 class="mb-0"><i class="bi bi-info-circle"></i> 系统状态</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-3 text-center">
+                                        <h6>在线用户</h6>
+                                        <h3 class="text-success">12</h3>
+                                    </div>
+                                    <div class="col-md-3 text-center">
+                                        <h6>活跃维修人员</h6>
+                                        <h3 class="text-primary">3</h3>
+                                    </div>
+                                    <div class="col-md-3 text-center">
+                                        <h6>今日新增报修</h6>
+                                        <h3 class="text-warning" id="todayRepairs">0</h3>
+                                    </div>
+                                    <div class="col-md-3 text-center">
+                                        <h6>平均响应时间</h6>
+                                        <h3 class="text-info">2.5h</h3>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // 加载统计数据
+        function loadStatistics() {
+            fetch('/admin/statistics/data')
+                .then(response => response.json())
+                .then(data => {
+                    if (!data || !data.success) {
+                        console.error('Error loading statistics:', data?.message || 'Unknown error');
+                        return;
+                    }
+
+                    const statsData = data.data || {};
+                    // 更新统计数字
+                    document.getElementById('totalRepairs').textContent = statsData.total || 0;
+                    document.getElementById('pendingRepairs').textContent = getStatusCount(statsData.statusStats, 'PENDING') || 0;
+                    document.getElementById('processingRepairs').textContent = getStatusCount(statsData.statusStats, 'PROCESSING') || 0;
+                    document.getElementById('completedRepairs').textContent = (getStatusCount(statsData.statusStats, 'COMPLETED') || 0) + (getStatusCount(statsData.statusStats, 'CONFIRMED') || 0);
+                    document.getElementById('todayRepairs').textContent = statsData.todayOrders || 0;
+
+                    // 更新其他统计信息
+                    updateSystemStats();
+
+                    // 更新图表
+                    updateChart(statsData);
+
+                    // 加载最近报修
+                    loadRecentRepairs();
+                })
+                .catch(error => {
+                    console.error('Error loading statistics:', error);
+                });
+        }
+
+        // 获取指定状态的数量
+        function getStatusCount(statusStats, status) {
+            if (!statusStats || !Array.isArray(statusStats)) {
+                return 0;
+            }
+            const stat = statusStats.find(s => s.status === status);
+            return stat ? stat.count : 0;
+        }
+
+        // 更新图表
+        function updateChart(data) {
+            const ctx = document.getElementById('repairChart').getContext('2d');
+
+            // 销毁旧图表
+            if (window.repairChart instanceof Chart) {
+                window.repairChart.destroy();
+            }
+
+            // 使用状态统计数据生成图表
+            const statusStats = data.statusStats || [];
+            const pendingCount = getStatusCount(statusStats, 'PENDING');
+            const processingCount = getStatusCount(statusStats, 'PROCESSING');
+            const completedCount = getStatusCount(statusStats, 'COMPLETED') + getStatusCount(statusStats, 'CONFIRMED');
+
+            window.repairChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['待处理', '处理中', '已完成'],
+                    datasets: [{
+                        label: '报修数量',
+                        data: [pendingCount, processingCount, completedCount],
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        // 更新系统统计信息
+        function updateSystemStats() {
+            // 加载维修人员统计
+            fetch('/admin/repairmen/count')
+                .then(response => response.json())
+                .then(data => {
+                    if (data && data.success) {
+                        // 更新系统状态卡片 - 维修人员数量
+                        document.querySelector('.card-body .row .col-md-3:nth-child(2) h3').textContent = data.active || 0;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading repairmen statistics:', error);
+                });
+        }
+
+        // 加载最近报修 - 需要先添加此端点
+        function loadRecentRepairs() {
+            // 暂时禁用最近报修加载，需要添加后端接口
+            const container = document.getElementById('recentRepairs');
+            container.innerHTML = `
+                <div class="text-center text-muted">
+                    <i class="bi bi-inbox"></i>
+                    <p>最近报修功能开发中</p>
+                </div>
+            `;
+        }
+
+        // 获取状态样式类
+        function getStatusClass(status) {
+            switch(status) {
+                case 'PENDING': return 'status-pending';
+                case 'PROCESSING': return 'status-processing';
+                case 'COMPLETED': return 'status-completed';
+                case 'CONFIRMED': return 'status-confirmed';
+                default: return '';
+            }
+        }
+
+        // 获取状态文本
+        function getStatusText(status) {
+            switch(status) {
+                case 'PENDING': return '待处理';
+                case 'PROCESSING': return '处理中';
+                case 'COMPLETED': return '已完成';
+                case 'CONFIRMED': return '已确认';
+                default: return '未知';
+            }
+        }
+
+        // 自动刷新
+        setInterval(loadStatistics, 60000); // 每分钟刷新一次
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            loadStatistics();
+        });
+    </script>
+</body>
+</html>

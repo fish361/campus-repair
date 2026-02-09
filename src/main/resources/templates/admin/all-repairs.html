@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>所有报修 - 校园报修系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .admin-header {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+            color: white;
+            padding: 20px 0;
+            margin-bottom: 30px;
+        }
+        .content-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .search-box {
+            margin-bottom: 20px;
+        }
+        .table-hover tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+        .action-btn {
+            padding: 5px 10px;
+            margin: 0 2px;
+            font-size: 12px;
+        }
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .status-pending {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        .status-processing {
+            background-color: #cfe2ff;
+            color: #084298;
+        }
+        .status-completed {
+            background-color: #d1e7dd;
+            color: #0f5132;
+        }
+        .status-confirmed {
+            background-color: #d1e7dd;
+            color: #0f5132;
+        }
+        .filter-chip {
+            display: inline-block;
+            padding: 6px 12px;
+            margin: 4px;
+            background-color: #e9ecef;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .filter-chip:hover {
+            background-color: #dee2e6;
+        }
+        .filter-chip.active {
+            background-color: #667eea;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <!-- 管理员头部 -->
+    <header class="admin-header">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <h1><i class="bi bi-tools"></i> 校园报修系统 - 管理后台</h1>
+                <div class="d-flex align-items-center">
+                    <span class="me-3">欢迎，<span th:text="${user.nickname}"></span></span>
+                    <a href="/logout" class="btn btn-outline-light btn-sm">退出登录</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要内容 -->
+    <main class="container">
+        <div class="row">
+            <!-- 左侧导航 -->
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <i class="bi bi-list-ul"></i> 管理菜单
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <a href="/admin" class="list-group-item list-group-item-action">
+                            <i class="bi bi-speedometer2"></i> 数据概览
+                        </a>
+                        <a href="/admin/users" class="list-group-item list-group-item-action">
+                            <i class="bi bi-people"></i> 用户管理
+                        </a>
+                        <a href="/admin/locations" class="list-group-item list-group-item-action">
+                            <i class="bi bi-building"></i> 楼宇管理
+                        </a>
+                        <a href="/admin/fault-types" class="list-group-item list-group-item-action">
+                            <i class="bi bi-tags"></i> 故障类型
+                        </a>
+                        <a href="/admin/repairmen" class="list-group-item list-group-item-action">
+                            <i class="bi bi-tools"></i> 维修人员
+                        </a>
+                        <a href="/admin/statistics" class="list-group-item list-group-item-action">
+                            <i class="bi bi-bar-chart"></i> 统计报表
+                        </a>
+                        <a href="/admin/all-repairs" class="list-group-item list-group-item-action active">
+                            <i class="bi bi-clipboard-list"></i> 所有报修
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧内容 -->
+            <div class="col-md-9">
+                <div class="content-card">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h2><i class="bi bi-clipboard-list"></i> 所有报修记录</h2>
+                        <div class="btn-group">
+                            <button class="btn btn-outline-primary btn-sm" onclick="exportData('excel')">
+                                <i class="bi bi-file-earmark-excel"></i> 导出Excel
+                            </button>
+                            <button class="btn btn-outline-primary btn-sm" onclick="exportData('pdf')">
+                                <i class="bi bi-file-earmark-pdf"></i> 导出PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 快速筛选 -->
+                    <div class="mb-4">
+                        <h5>快速筛选：</h5>
+                        <div class="filter-chips">
+                            <span class="filter-chip active" onclick="filterByStatus('')">全部</span>
+                            <span class="filter-chip" onclick="filterByStatus('PENDING')">待处理</span>
+                            <span class="filter-chip" onclick="filterByStatus('PROCESSING')">处理中</span>
+                            <span class="filter-chip" onclick="filterByStatus('COMPLETED')">已完成</span>
+                            <span class="filter-chip" onclick="filterByStatus('CONFIRMED')">已确认</span>
+                            <span class="filter-chip" onclick="filterByToday()">今日新增</span>
+                            <span class="filter-chip" onclick="filterByThisWeek()">本周内</span>
+                        </div>
+                    </div>
+
+                    <!-- 高级搜索 -->
+                    <div class="search-box">
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                    <input type="text" class="form-control" id="searchInput" placeholder="报修单号/故障描述...">
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <select class="form-select" id="locationFilter">
+                                    <option value="">全部楼宇</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <select class="form-select" id="faultTypeFilter">
+                                    <option value="">故障类型</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <select class="form-select" id="repairmanFilter">
+                                    <option value="">维修人员</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-primary w-100" onclick="searchRepairs()">
+                                    <i class="bi bi-search"></i> 搜索
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 报修列表 -->
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>报修单号</th>
+                                    <th>报修人</th>
+                                    <th>故障类型</th>
+                                    <th>位置</th>
+                                    <th>维修人员</th>
+                                    <th>状态</th>
+                                    <th>提交时间</th>
+                                    <th>维修时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="repairsList">
+                                <tr>
+                                    <td colspan="9" class="text-center">
+                                        <div class="spinner-border text-primary" role="status">
+                                            <span class="visually-hidden">加载中...</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 分页 -->
+                    <nav aria-label="Page navigation">
+                        <ul class="pagination justify-content-center" id="pagination">
+                            <!-- 分页按钮将通过 JavaScript 动态生成 -->
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 报修详情模态框 -->
+    <div class="modal fade" id="repairDetailModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">报修详情</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="repairDetailContent">
+                    <!-- 详情内容将通过 JavaScript 动态加载 -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentPage = 1;
+        const pageSize = 10;
+        let totalPages = 1;
+        let currentStatus = '';
+        let currentLocation = '';
+        let currentFaultType = '';
+        let currentRepairman = '';
+
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            loadRepairs(1);
+            loadFilters();
+        });
+
+        // 加载筛选选项
+        function loadFilters() {
+            // 加载楼宇选项
+            fetch('/admin/locations/data?current=1&size=100')
+                .then(response => response.json())
+                .then(data => {
+                    const select = document.getElementById('locationFilter');
+                    select.innerHTML = '<option value="">全部楼宇</option>';
+                    data.records.forEach(location => {
+                        select.innerHTML += `<option value="${location.id}">${location.buildingName}</option>`;
+                    });
+                });
+
+            // 加载故障类型选项
+            fetch('/admin/fault-types/data?current=1&size=100')
+                .then(response => response.json())
+                .then(data => {
+                    const select = document.getElementById('faultTypeFilter');
+                    select.innerHTML = '<option value="">故障类型</option>';
+                    data.records.forEach(faultType => {
+                        select.innerHTML += `<option value="${faultType.id}">${faultType.typeName}</option>`;
+                    });
+                });
+
+            // 加载维修人员选项
+            fetch('/admin/repairmen/data?current=1&size=100')
+                .then(response => response.json())
+                .then(data => {
+                    const select = document.getElementById('repairmanFilter');
+                    select.innerHTML = '<option value="">维修人员</option>';
+                    data.records.forEach(repairman => {
+                        select.innerHTML += `<option value="${repairman.id}">${repairman.nickname}</option>`;
+                    });
+                });
+        }
+
+        // 加载报修列表
+        function loadRepairs(page) {
+            currentPage = page;
+
+            const params = new URLSearchParams({
+                current: page,
+                size: pageSize,
+                status: currentStatus,
+                locationId: currentLocation,
+                faultTypeId: currentFaultType,
+                repairmanId: currentRepairman
+            });
+
+            const search = document.getElementById('searchInput').value;
+            if (search) {
+                params.append('search', search);
+            }
+
+            fetch(`/admin/all-repairs/data?${params}`)
+                .then(response => response.json())
+                .then(data => {
+                    displayRepairs(data.records);
+                    updatePagination(data.total, data.current, data.size);
+                })
+                .catch(error => {
+                    console.error('Error loading repairs:', error);
+                });
+        }
+
+        // 显示报修列表
+        function displayRepairs(repairs) {
+            const tbody = document.getElementById('repairsList');
+
+            if (!repairs || repairs.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="text-center text-muted">暂无报修记录</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            let html = '';
+            repairs.forEach(repair => {
+                const statusMap = {
+                    'PENDING': '<span class="status-badge status-pending">待处理</span>',
+                    'PROCESSING': '<span class="status-badge status-processing">处理中</span>',
+                    'COMPLETED': '<span class="status-badge status-completed">已完成</span>',
+                    'CONFIRMED': '<span class="status-badge status-confirmed">已确认</span>'
+                };
+
+                html += `
+                    <tr>
+                        <td><strong>${repair.orderNo}</strong></td>
+                        <td>${repair.userName}</td>
+                        <td>${repair.typeName}</td>
+                        <td>${repair.buildingName} - ${repair.locationDetail}</td>
+                        <td>${repair.repairmanName || '-'}</td>
+                        <td>${statusMap[repair.status] || repair.status}</td>
+                        <td>${new Date(repair.submitTime).toLocaleString()}</td>
+                        <td>${repair.repairTime ? new Date(repair.repairTime).toLocaleString() : '-'}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary action-btn" onclick="viewRepairDetail(${repair.id})">
+                                <i class="bi bi-eye"></i> 查看
+                            </button>
+                            ${repair.status === 'PENDING' ? `
+                                <button class="btn btn-sm btn-success action-btn" onclick="assignRepair(${repair.id})">
+                                    <i class="bi bi-person-plus"></i> 分配
+                                </button>
+                            ` : ''}
+                        </td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // 更新分页
+        function updatePagination(total, current, size) {
+            totalPages = Math.ceil(total / size);
+            const pagination = document.getElementById('pagination');
+
+            let html = '';
+
+            // 上一页
+            html += `
+                <li class="page-item ${current === 1 ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="loadRepairs(${current - 1})">上一页</a>
+                </li>
+            `;
+
+            // 页码
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= current - 2 && i <= current + 2)) {
+                    html += `
+                        <li class="page-item ${i === current ? 'active' : ''}">
+                            <a class="page-link" href="#" onclick="loadRepairs(${i})">${i}</a>
+                        </li>
+                    `;
+                } else if (i === current - 3 || i === current + 3) {
+                    html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+                }
+            }
+
+            // 下一页
+            html += `
+                <li class="page-item ${current === totalPages ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="loadRepairs(${current + 1})">下一页</a>
+                </li>
+            `;
+
+            pagination.innerHTML = html;
+        }
+
+        // 按状态筛选
+        function filterByStatus(status) {
+            currentStatus = status;
+            document.querySelectorAll('.filter-chip').forEach(chip => {
+                chip.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            loadRepairs(1);
+        }
+
+        // 今日筛选
+        function filterByToday() {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('searchInput').value = today;
+            loadRepairs(1);
+        }
+
+        // 本周筛选
+        function filterByThisWeek() {
+            const today = new Date();
+            const weekStart = new Date(today.getTime() - (today.getDay() - 1) * 24 * 60 * 60 * 1000);
+            document.getElementById('searchInput').value = weekStart.toISOString().split('T')[0];
+            loadRepairs(1);
+        }
+
+        // 搜索报修
+        function searchRepairs() {
+            currentLocation = document.getElementById('locationFilter').value;
+            currentFaultType = document.getElementById('faultTypeFilter').value;
+            currentRepairman = document.getElementById('repairmanFilter').value;
+            loadRepairs(1);
+        }
+
+        // 查看报修详情
+        function viewRepairDetail(repairId) {
+            fetch(`/repair/detail/${repairId}`)
+                .then(response => response.text())
+                .then(html => {
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    const content = doc.querySelector('.modal-body').innerHTML;
+
+                    document.getElementById('repairDetailContent').innerHTML = content;
+                    const modal = new bootstrap.Modal(document.getElementById('repairDetailModal'));
+                    modal.show();
+                })
+                .catch(error => {
+                    console.error('Error loading repair detail:', error);
+                    showToast('加载详情失败', 'danger');
+                });
+        }
+
+        // 分配维修
+        function assignRepair(repairId) {
+            // 这里可以添加分配维修人员的逻辑
+            const repairmanId = prompt('请输入维修人员ID：');
+            if (repairmanId) {
+                fetch(`/admin/repairs/${repairId}/assign`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ repairmanId: repairmanId })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast('分配成功', 'success');
+                        loadRepairs(currentPage);
+                    } else {
+                        showToast(data.message || '分配失败', 'danger');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error assigning repair:', error);
+                    showToast('分配失败', 'danger');
+                });
+            }
+        }
+
+        // 导出数据
+        function exportData(format) {
+            const params = new URLSearchParams({
+                format: format,
+                status: currentStatus,
+                locationId: currentLocation,
+                faultTypeId: currentFaultType,
+                repairmanId: currentRepairman,
+                search: document.getElementById('searchInput').value
+            });
+
+            window.location.href = `/admin/all-repairs/export?${params}`;
+        }
+
+        // 显示提示信息
+        function showToast(message, type = 'success') {
+            const toastHtml = `
+                <div class="toast position-fixed top-0 end-0 m-3" role="alert">
+                    <div class="toast-header bg-${type === 'success' ? 'success' : 'danger'} text-white">
+                        <i class="bi bi-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+                        <strong class="me-auto">系统提示</strong>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>
+                    </div>
+                    <div class="toast-body">
+                        ${message}
+                    </div>
+                </div>
+            `;
+
+            const toastContainer = document.createElement('div');
+            toastContainer.innerHTML = toastHtml;
+            document.body.appendChild(toastContainer);
+
+            const toastElement = toastContainer.querySelector('.toast');
+            const toast = new bootstrap.Toast(toastElement);
+            toast.show();
+
+            toastElement.addEventListener('hidden.bs.toast', () => {
+                toastContainer.remove();
+            });
+        }
+    </script>
+</body>
+</html>

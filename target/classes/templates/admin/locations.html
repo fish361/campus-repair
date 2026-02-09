@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>楼宇管理 - 校园报修系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .admin-header {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+            color: white;
+            padding: 20px 0;
+            margin-bottom: 30px;
+        }
+        .content-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .search-box {
+            margin-bottom: 20px;
+        }
+        .table-hover tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+        .action-btn {
+            padding: 5px 10px;
+            margin: 0 2px;
+            font-size: 12px;
+        }
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .status-active {
+            background-color: #d1e7dd;
+            color: #0f5132;
+        }
+        .status-inactive {
+            background-color: #f8d7da;
+            color: #842029;
+        }
+        .bg-gradient-danger {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+            border: none;
+        }
+        .btn-danger:hover {
+            background: linear-gradient(135deg, #ff5252 0%, #e91e63 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 107, 107, 0.4);
+        }
+        .btn-secondary {
+            background: #6c757d;
+            border: none;
+        }
+        .btn-secondary:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(108, 117, 125, 0.4);
+        }
+    </style>
+</head>
+<body>
+<!-- 管理员头部 -->
+<header class="admin-header">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center">
+            <h1><i class="bi bi-tools"></i> 校园报修系统 - 管理后台</h1>
+            <div class="d-flex align-items-center">
+                <span class="me-3">欢迎，<span th:text="${user.nickname}"></span></span>
+                <a href="/logout" class="btn btn-outline-light btn-sm">退出登录</a>
+            </div>
+        </div>
+    </div>
+</header>
+
+<!-- 主要内容 -->
+<main class="container">
+    <div class="row">
+        <!-- 左侧导航 -->
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <i class="bi bi-list-ul"></i> 管理菜单
+                </div>
+                <div class="list-group list-group-flush">
+                    <a href="/admin" class="list-group-item list-group-item-action">
+                        <i class="bi bi-speedometer2"></i> 数据概览
+                    </a>
+                    <a href="/admin/users" class="list-group-item list-group-item-action">
+                        <i class="bi bi-people"></i> 用户管理
+                    </a>
+                    <a href="/admin/locations" class="list-group-item list-group-item-action active">
+                        <i class="bi bi-building"></i> 楼宇管理
+                    </a>
+                    <a href="/admin/fault-types" class="list-group-item list-group-item-action">
+                        <i class="bi bi-tags"></i> 故障类型
+                    </a>
+                    <a href="/admin/repairmen" class="list-group-item list-group-item-action">
+                        <i class="bi bi-tools"></i> 维修人员
+                    </a>
+                    <a href="/admin/statistics" class="list-group-item list-group-item-action">
+                        <i class="bi bi-bar-chart"></i> 统计报表
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧内容 -->
+        <div class="col-md-9">
+            <div class="content-card">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2><i class="bi bi-building"></i> 楼宇管理</h2>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addLocationModal">
+                        <i class="bi bi-plus-circle"></i> 添加楼宇
+                    </button>
+                </div>
+
+                <!-- 搜索和筛选：移除status筛选（后端不支持），只保留楼宇名称搜索 -->
+                <div class="search-box">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                <input type="text" class="form-control" id="searchInput" placeholder="搜索楼宇名称...">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <button class="btn btn-outline-primary w-100" onclick="searchLocations()">
+                                <i class="bi bi-search"></i> 搜索
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 楼宇列表 -->
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>楼宇名称</th>
+                            <th>楼宇代码</th>
+                            <th>详细地址</th>
+                            <th>负责人</th>
+                            <th>负责人电话</th>
+                            <th>状态</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                        </thead>
+                        <tbody id="locationsList">
+                        <tr>
+                            <td colspan="9" class="text-center">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">加载中...</span>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 分页 -->
+                <nav aria-label="Page navigation">
+                    <ul class="pagination justify-content-center" id="pagination">
+                        <!-- 分页按钮将通过 JavaScript 动态生成 -->
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- 添加楼宇模态框 -->
+<div class="modal fade" id="addLocationModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">添加楼宇</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addLocationForm">
+                    <div class="mb-3">
+                        <label for="buildingName" class="form-label">楼宇名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="buildingName" required>
+                        <div class="form-text">例如：第一教学楼、图书馆等</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="buildingCode" class="form-label">楼宇代码 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="buildingCode" required>
+                        <div class="form-text">例如：T1、LIB等</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="location" class="form-label">详细地址 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="location" required>
+                        <div class="form-text">例如：东校区中心广场北侧</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="manager" class="form-label">负责人</label>
+                        <input type="text" class="form-control" id="manager">
+                    </div>
+                    <div class="mb-3">
+                        <label for="managerPhone" class="form-label">负责人电话</label>
+                        <input type="text" class="form-control" id="managerPhone">
+                    </div>
+                    <div class="mb-3">
+                        <label for="description" class="form-label">备注</label>
+                        <textarea class="form-control" id="description" rows="3"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="addLocation()">添加</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑楼宇弹窗 -->
+<div class="modal fade" id="editLocationModal" tabindex="-1" aria-labelledby="editLocationModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editLocationModalLabel">编辑楼宇信息</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editLocationForm">
+                    <input type="hidden" id="editLocationId">
+                    <div class="mb-3">
+                        <label for="editBuildingName" class="form-label">楼宇名称</label>
+                        <input type="text" class="form-control" id="editBuildingName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editBuildingCode" class="form-label">楼宇编码</label>
+                        <input type="text" class="form-control" id="editBuildingCode" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editLocation" class="form-label">详细地址</label>
+                        <input type="text" class="form-control" id="editLocation" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editManager" class="form-label">负责人</label>
+                        <input type="text" class="form-control" id="editManager">
+                    </div>
+                    <div class="mb-3">
+                        <label for="editManagerPhone" class="form-label">负责人电话</label>
+                        <input type="text" class="form-control" id="editManagerPhone">
+                    </div>
+                    <div class="mb-3">
+                        <label for="editStatus" class="form-label">状态</label>
+                        <select class="form-select" id="editStatus" required>
+                            <option value="1">启用</option>
+                            <option value="0">禁用</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="updateLocation()">保存修改</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let currentPage = 1;
+    const pageSize = 10;
+    let totalPages = 1;
+
+    // 页面加载时初始化
+    document.addEventListener('DOMContentLoaded', () => {
+        loadLocations(1);
+    });
+
+    // 加载楼宇列表：修复参数名（search → buildingName），移除status参数
+    function loadLocations(page) {
+        currentPage = page;
+
+        const search = document.getElementById('searchInput').value.trim();
+
+        const params = new URLSearchParams({
+            current: page,
+            size: pageSize
+        });
+        // 后端接收的参数名是buildingName，不是search
+        if (search) params.append('buildingName', search);
+
+        fetch(`/admin/locations/data?${params}`)
+            .then(response => {
+                // 处理后端可能的403/404响应
+                if (!response.ok) {
+                    throw new Error(`请求失败：${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                // 后端返回的是IPage对象，直接用records
+                displayLocations(data.records || []);
+                updatePagination(data.total || 0, data.current || 1, data.size || 10);
+            })
+            .catch(error => {
+                console.error('Error loading locations:', error);
+                showToast('加载楼宇列表失败', 'danger');
+                // 显示空数据提示
+                document.getElementById('locationsList').innerHTML = '<tr><td colspan="9" class="text-center">加载失败，请刷新重试</td></tr>';
+            });
+    }
+
+    function displayLocations(locations) {
+        const tbody = document.getElementById('locationsList');
+        if (!locations || locations.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center">暂无楼宇数据</td></tr>';
+            return;
+        }
+
+        let html = '';
+        locations.forEach(location => {
+            const address = location.address || '无';
+            const manager = location.manager || '无';
+            const managerPhone = location.managerPhone || '无';
+            // 处理时间格式，避免null
+            const createTime = location.createTime ? new Date(location.createTime).toLocaleString() : '无';
+
+            html += `
+            <tr>
+                <td>${location.id || ''}</td>
+                <td>${location.buildingName || ''}</td>
+                <td>${location.buildingCode || ''}</td>
+                <td>${address}</td>
+                <td>${manager}</td>
+                <td>${managerPhone}</td>
+                <td>
+                    <span class="status-badge status-${location.status === 1 ? 'active' : 'inactive'}">
+                        ${location.status === 1 ? '启用' : '停用'}
+                    </span>
+                </td>
+                <td>${createTime}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary action-btn" onclick="editLocation(${location.id})">
+                        <i class="bi bi-pencil"></i> 编辑
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger action-btn" onclick="deleteLocation(${location.id})">
+                        <i class="bi bi-trash"></i> 删除
+                    </button>
+                </td>
+            </tr>
+        `;
+        });
+        tbody.innerHTML = html;
+    }
+
+    // 更新分页
+    function updatePagination(total, current, size) {
+        totalPages = Math.ceil(total / size);
+        const pagination = document.getElementById('pagination');
+
+        let html = '';
+
+        // 上一页
+        html += `
+                <li class="page-item ${current === 1 ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="loadLocations(${current - 1})">上一页</a>
+                </li>
+            `;
+
+        // 页码：只显示当前页前后2页，避免页码过多
+        for (let i = 1; i <= totalPages; i++) {
+            if (i === 1 || i === totalPages || (i >= current - 2 && i <= current + 2)) {
+                html += `
+                        <li class="page-item ${i === current ? 'active' : ''}">
+                            <a class="page-link" href="#" onclick="loadLocations(${i})">${i}</a>
+                        </li>
+                    `;
+            } else if (i === current - 3 || i === current + 3) {
+                html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+            }
+        }
+
+        // 下一页
+        html += `
+                <li class="page-item ${current === totalPages ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="loadLocations(${current + 1})">下一页</a>
+                </li>
+            `;
+
+        pagination.innerHTML = html;
+    }
+
+    // 搜索楼宇
+    function searchLocations() {
+        loadLocations(1); // 搜索后回到第一页
+    }
+
+    // 添加楼宇：适配后端返回的Map格式（success/message）
+    function addLocation() {
+        const form = document.getElementById('addLocationForm');
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+
+        const locationData = {
+            buildingName: document.getElementById('buildingName').value.trim(),
+            buildingCode: document.getElementById('buildingCode').value.trim(),
+            address: document.getElementById('location').value.trim(),
+            manager: document.getElementById('manager').value.trim(),
+            managerPhone: document.getElementById('managerPhone').value.trim(),
+            description: document.getElementById('description').value.trim(),
+            status: 1 // 默认启用（后端也会设置）
+        };
+
+        fetch('/admin/locations', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            credentials: 'include', // 携带登录态（Session）
+            body: JSON.stringify(locationData)
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`添加失败：${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                // 后端返回{success: boolean, message: string}
+                if (data.success) {
+                    showToast('楼宇添加成功', 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('addLocationModal')).hide();
+                    form.reset();
+                    loadLocations(1); // 重新加载列表
+                } else {
+                    showToast(data.message || '添加失败', 'danger');
+                }
+            })
+            .catch(error => {
+                console.error('Error adding location:', error);
+                showToast('添加失败：' + error.message, 'danger');
+            });
+    }
+
+    // 编辑楼宇：请求后端/admin/locations/{id}，适配返回的Map格式
+    function editLocation(locationId) {
+        fetch(`/admin/locations/${locationId}`, {
+            method: 'GET',
+            credentials: 'include'
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`获取楼宇信息失败：${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    const location = data.location;
+                    document.getElementById('editLocationId').value = location.id;
+                    document.getElementById('editBuildingName').value = location.buildingName || '';
+                    document.getElementById('editBuildingCode').value = location.buildingCode || '';
+                    document.getElementById('editLocation').value = location.address || '';
+                    document.getElementById('editManager').value = location.manager || '';
+                    document.getElementById('editManagerPhone').value = location.managerPhone || '';
+                    document.getElementById('editStatus').value = location.status || 1;
+
+                    const modal = new bootstrap.Modal(document.getElementById('editLocationModal'));
+                    modal.show();
+                } else {
+                    showToast(data.message || '获取楼宇信息失败', 'danger');
+                }
+            })
+            .catch(error => {
+                console.error('Error editing location:', error);
+                showToast('获取楼宇信息失败：' + error.message, 'danger');
+            });
+    }
+
+    // 更新楼宇：适配后端返回的Map格式
+    function updateLocation() {
+        try {
+            const form = document.getElementById('editLocationForm');
+            const locationId = document.getElementById('editLocationId')?.value;
+            const buildingName = document.getElementById('editBuildingName')?.value?.trim() || '';
+            const buildingCode = document.getElementById('editBuildingCode')?.value?.trim() || '';
+            const address = document.getElementById('editLocation')?.value?.trim() || '';
+            const status = document.getElementById('editStatus')?.value || '';
+            const manager = document.getElementById('editManager')?.value?.trim() || '';
+            const managerPhone = document.getElementById('editManagerPhone')?.value?.trim() || '';
+
+            // 手动校验
+            let errorMsg = '';
+            if (!locationId) errorMsg = '楼宇ID缺失';
+            else if (!buildingName) errorMsg = '请输入楼宇名称';
+            else if (!buildingCode) errorMsg = '请输入楼宇代码';
+            else if (!address) errorMsg = '请输入详细地址';
+            else if (!status) errorMsg = '请选择楼宇状态';
+
+            if (errorMsg) {
+                showToast(errorMsg, 'danger');
+                return;
+            }
+
+            const locationData = {
+                id: parseInt(locationId),
+                buildingName: buildingName,
+                buildingCode: buildingCode,
+                address: address,
+                manager: manager,
+                managerPhone: managerPhone,
+                status: parseInt(status)
+            };
+
+            fetch(`/admin/locations`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                credentials: 'include',
+                body: JSON.stringify(locationData)
+            })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`更新失败：${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        showToast('楼宇更新成功', 'success');
+                        bootstrap.Modal.getInstance(document.getElementById('editLocationModal')).hide();
+                        loadLocations(currentPage);
+                    } else {
+                        showToast(data.message || '更新失败', 'danger');
+                    }
+                })
+                .catch(error => {
+                    console.error('更新楼宇失败：', error);
+                    showToast(`更新失败：${error.message}`, 'danger');
+                });
+
+        } catch (e) {
+            console.error('代码执行异常：', e);
+            showToast(`系统异常：${e.message}`, 'danger');
+        }
+    }
+
+    // 删除楼宇：自定义确认弹窗
+    function deleteLocation(locationId) {
+        const confirmModal = document.createElement('div');
+        confirmModal.className = 'modal fade';
+        confirmModal.id = 'deleteLocationModal';
+        confirmModal.setAttribute('tabindex', '-1');
+        confirmModal.setAttribute('aria-labelledby', 'deleteLocationModalLabel');
+        confirmModal.setAttribute('aria-hidden', 'true');
+
+        confirmModal.innerHTML = `
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content border-0" style="border-radius: 15px; box-shadow: 0 10px 40px rgba(0,0,0,0.2);">
+                        <div class="modal-header border-0 bg-gradient-danger text-white" style="border-radius: 15px 15px 0 0;">
+                            <div class="d-flex align-items-center w-100">
+                                <i class="bi bi-building-x-fill me-3" style="font-size: 2rem;"></i>
+                                <h5 class="mb-0" id="deleteLocationModalLabel">确认删除楼宇</h5>
+                            </div>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body p-4">
+                            <div class="text-center mb-4">
+                                <p class="text-muted mb-3">您即将永久删除以下楼宇信息：</p>
+                                <div class="alert alert-danger border-0 mb-3" style="border-radius: 10px;">
+                                    <h6 class="alert-heading mb-3">
+                                        <i class="bi bi-building-x me-2"></i>删除详情
+                                    </h6>
+                                    <hr class="my-2">
+                                    <p class="mb-2"><strong class="text-danger">楼宇ID：</strong>${locationId}</p>
+                                    <p class="mb-2"><strong class="text-danger">删除内容：</strong></p>
+                                    <ul class="mb-0 ps-3 text-danger">
+                                        <li>该楼宇的所有信息将从数据库中永久删除</li>
+                                        <li>如果该楼宇有报修记录，删除将被阻止</li>
+                                        <li>此操作无法撤销，请谨慎操作</li>
+                                    </ul>
+                                </div>
+                                <div class="bg-light rounded p-3">
+                                    <small class="text-muted">
+                                        <i class="bi bi-info-circle me-1"></i>
+                                        删除后，重启项目这个楼宇也不会恢复
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer border-0">
+                            <button type="button" class="btn btn-secondary btn-lg" data-bs-dismiss="modal">
+                                <i class="bi bi-x-circle me-2"></i>取消
+                            </button>
+                            <button type="button" class="btn btn-danger btn-lg" onclick="executeDeleteLocation(${locationId})">
+                                <i class="bi bi-trash me-2"></i>确认删除
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+        document.body.appendChild(confirmModal);
+        const modal = new bootstrap.Modal(confirmModal);
+        modal.show();
+
+        // 模态框关闭后移除，避免DOM冗余
+        confirmModal.addEventListener('hidden.bs.modal', function () {
+            document.body.removeChild(confirmModal);
+        });
+    }
+
+    // 执行删除操作：适配后端返回的Map格式
+    function executeDeleteLocation(locationId) {
+        fetch(`/admin/locations/${locationId}`, {
+            method: 'DELETE',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            credentials: 'include'
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`删除失败：${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                // 关闭确认弹窗
+                const modal = bootstrap.Modal.getInstance(document.getElementById('deleteLocationModal'));
+                modal.hide();
+
+                if (data.success) {
+                    showToast('楼宇删除成功，数据已从数据库中永久删除', 'success');
+                    loadLocations(currentPage);
+                } else {
+                    showToast(data.message || '删除失败', 'danger');
+                }
+            })
+            .catch(error => {
+                // 关闭确认弹窗
+                const modal = bootstrap.Modal.getInstance(document.getElementById('deleteLocationModal'));
+                modal.hide();
+
+                showToast('删除失败：' + error.message, 'danger');
+                console.error('Error deleting location:', error);
+            });
+    }
+
+    // 显示提示信息：优化样式和重复提示问题
+    function showToast(message, type = 'success') {
+        // 先移除已存在的toast，避免重复
+        const existingToasts = document.querySelectorAll('.toast');
+        existingToasts.forEach(toast => toast.remove());
+
+        const toastHtml = `
+                <div class="toast position-fixed top-0 end-0 m-3" role="alert" aria-live="assertive" aria-atomic="true">
+                    <div class="toast-header bg-${type === 'success' ? 'success' : 'danger'} text-white">
+                        <i class="bi bi-${type === 'success' ? 'check-circle' : 'exclamation-circle'} me-2"></i>
+                        <strong class="me-auto">系统提示</strong>
+                        <small>刚刚</small>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast" aria-label="Close"></button>
+                    </div>
+                    <div class="toast-body bg-white">
+                        ${message}
+                    </div>
+                </div>
+            `;
+
+        const toastContainer = document.createElement('div');
+        toastContainer.innerHTML = toastHtml;
+        document.body.appendChild(toastContainer);
+
+        const toastElement = toastContainer.querySelector('.toast');
+        const toast = new bootstrap.Toast(toastElement, {
+            autohide: true,
+            delay: 3000 // 3秒后自动关闭
+        });
+        toast.show();
+
+        toastElement.addEventListener('hidden.bs.toast', () => {
+            toastContainer.remove();
+        });
+    }
+</script>
+</body>
+</html>

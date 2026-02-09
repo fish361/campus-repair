@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>维修人员管理 - 校园报修系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .admin-header {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+            color: white;
+            padding: 20px 0;
+            margin-bottom: 30px;
+        }
+        .content-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .search-box {
+            margin-bottom: 20px;
+        }
+        .table-hover tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+        .action-btn {
+            padding: 5px 10px;
+            margin: 0 2px;
+            font-size: 12px;
+        }
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .status-active {
+            background-color: #d1e7dd;
+            color: #0f5132;
+        }
+        .status-inactive {
+            background-color: #f8d7da;
+            color: #842029;
+        }
+        .repairman-card {
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+            transition: all 0.3s ease;
+        }
+        .repairman-card:hover {
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transform: translateY(-2px);
+        }
+        .skill-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            margin: 2px;
+            background-color: #e9ecef;
+            border-radius: 15px;
+            font-size: 12px;
+        }
+        .bg-gradient-danger {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+            border: none;
+        }
+        .btn-danger:hover {
+            background: linear-gradient(135deg, #ff5252 0%, #e91e63 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 107, 107, 0.4);
+        }
+        .btn-secondary {
+            background: #6c757d;
+            border: none;
+        }
+        .btn-secondary:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(108, 117, 125, 0.4);
+        }
+    </style>
+</head>
+<body>
+    <!-- 管理员头部 -->
+    <header class="admin-header">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <h1><i class="bi bi-tools"></i> 校园报修系统 - 管理后台</h1>
+                <div class="d-flex align-items-center">
+                    <span class="me-3">欢迎，<span th:text="${user.nickname}"></span></span>
+                    <a href="/logout" class="btn btn-outline-light btn-sm">退出登录</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要内容 -->
+    <main class="container">
+        <div class="row">
+            <!-- 左侧导航 -->
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <i class="bi bi-list-ul"></i> 管理菜单
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <a href="/admin" class="list-group-item list-group-item-action">
+                            <i class="bi bi-speedometer2"></i> 数据概览
+                        </a>
+                        <a href="/admin/users" class="list-group-item list-group-item-action">
+                            <i class="bi bi-people"></i> 用户管理
+                        </a>
+                        <a href="/admin/locations" class="list-group-item list-group-item-action">
+                            <i class="bi bi-building"></i> 楼宇管理
+                        </a>
+                        <a href="/admin/fault-types" class="list-group-item list-group-item-action">
+                            <i class="bi bi-tags"></i> 故障类型
+                        </a>
+                        <a href="/admin/repairmen" class="list-group-item list-group-item-action active">
+                            <i class="bi bi-tools"></i> 维修人员
+                        </a>
+                        <a href="/admin/statistics" class="list-group-item list-group-item-action">
+                            <i class="bi bi-bar-chart"></i> 统计报表
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧内容 -->
+            <div class="col-md-9">
+                <div class="content-card">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h2><i class="bi bi-tools"></i> 维修人员管理</h2>
+                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addRepairmanModal">
+                            <i class="bi bi-plus-circle"></i> 添加维修人员
+                        </button>
+                    </div>
+
+                    <!-- 搜索和筛选 -->
+                    <div class="search-box">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                    <input type="text" class="form-control" id="searchInput" placeholder="搜索姓名/工号...">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <select class="form-select" id="statusFilter">
+                                    <option value="">全部状态</option>
+                                    <option value="1">在职</option>
+                                    <option value="0">离职</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-outline-primary w-100" onclick="searchRepairmen()">
+                                    <i class="bi bi-search"></i> 搜索
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 统计概览 -->
+                    <div class="row mb-4">
+                        <div class="col-md-3">
+                            <div class="text-center p-3">
+                                <i class="bi bi-people-fill text-primary" style="font-size: 2rem;"></i>
+                                <h5 class="mt-2">总人数</h5>
+                                <h3 class="text-primary" id="totalRepairmen">--</h3>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center p-3">
+                                <i class="bi bi-check-circle-fill text-success" style="font-size: 2rem;"></i>
+                                <h5 class="mt-2">在职</h5>
+                                <h3 class="text-success" id="activeRepairmen">--</h3>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center p-3">
+                                <i class="bi bi-clock-fill text-warning" style="font-size: 2rem;"></i>
+                                <h5 class="mt-2">进行中</h5>
+                                <h3 class="text-warning" id="processingRepairs">--</h3>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center p-3">
+                                <i class="bi bi-check-double-fill text-info" style="font-size: 2rem;"></i>
+                                <h5 class="mt-2">已完成</h5>
+                                <h3 class="text-info" id="completedRepairs">--</h3>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 维修人员列表 -->
+                    <div id="repairmenList">
+                        <!-- 列表将通过 JavaScript 动态加载 -->
+                    </div>
+
+                    <!-- 分页 -->
+                    <nav aria-label="Page navigation">
+                        <ul class="pagination justify-content-center" id="pagination">
+                            <!-- 分页按钮将通过 JavaScript 动态生成 -->
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 添加维修人员模态框 -->
+    <div class="modal fade" id="addRepairmanModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">添加维修人员</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addRepairmanForm">
+                        <div class="mb-3">
+                            <label for="username" class="form-label">工号 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="username" required>
+                            <div class="form-text">员工唯一标识</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="password" class="form-label">密码 <span class="text-danger">*</span></label>
+                            <input type="password" class="form-control" id="password" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="nickname" class="form-label">姓名 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="nickname" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="phone" class="form-label">手机号 <span class="text-danger">*</span></label>
+                            <input type="tel" class="form-control" id="phone" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="email" class="form-label">邮箱</label>
+                            <input type="email" class="form-control" id="email">
+                        </div>
+                        <div class="mb-3">
+                            <label for="department" class="form-label">所属部门</label>
+                            <input type="text" class="form-control" id="department" placeholder="例如：后勤处、水电科等">
+                        </div>
+                        <div class="mb-3">
+                            <label for="skills" class="form-label">专业技能</label>
+                            <textarea class="form-control" id="skills" rows="3" placeholder="每行一个技能，如：水电维修、网络维护、空调安装等"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="workArea" class="form-label">负责区域</label>
+                            <textarea class="form-control" id="workArea" rows="2" placeholder="例如：东校区所有楼宇"></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="addRepairman()">添加</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑维修人员模态框 -->
+    <div class="modal fade" id="editRepairmanModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">编辑维修人员</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="editRepairmanForm">
+                        <input type="hidden" id="editRepairmanId">
+                        <div class="mb-3">
+                            <label for="editUsername" class="form-label">工号</label>
+                            <input type="text" class="form-control" id="editUsername" readonly>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editNickname" class="form-label">姓名</label>
+                            <input type="text" class="form-control" id="editNickname" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editPhone" class="form-label">手机号</label>
+                            <input type="tel" class="form-control" id="editPhone" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editEmail" class="form-label">邮箱</label>
+                            <input type="email" class="form-control" id="editEmail">
+                        </div>
+                        <div class="mb-3">
+                            <label for="editDepartment" class="form-label">所属部门</label>
+                            <input type="text" class="form-control" id="editDepartment">
+                        </div>
+                        <div class="mb-3">
+                            <label for="editSkills" class="form-label">专业技能</label>
+                            <textarea class="form-control" id="editSkills" rows="3"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editWorkArea" class="form-label">负责区域</label>
+                            <textarea class="form-control" id="editWorkArea" rows="2"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editStatus" class="form-label">状态</label>
+                            <select class="form-select" id="editStatus" required>
+                                <option value="1">在职</option>
+                                <option value="0">离职</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="updateRepairman()">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentPage = 1;
+        const pageSize = 10;
+        let totalPages = 1;
+
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            loadRepairmen(1);
+        });
+
+        // 加载维修人员列表
+        function loadRepairmen(page) {
+            currentPage = page;
+
+            const search = document.getElementById('searchInput').value;
+            const status = document.getElementById('statusFilter').value;
+
+            const params = new URLSearchParams({
+                current: page,
+                size: pageSize
+            });
+            if (search) params.append('search', search);
+            if (status) params.append('status', status);
+
+            fetch(`/admin/repairmen/data?${params}`)
+                .then(response => response.json())
+                .then(data => {
+                    displayRepairmen(data.records);
+                    updatePagination(data.total, data.current, data.size);
+                    loadStatistics();
+                })
+                .catch(error => {
+                    console.error('Error loading repairmen:', error);
+                });
+        }
+
+        // 显示维修人员列表
+        function displayRepairmen(repairmen) {
+            const container = document.getElementById('repairmenList');
+
+            if (!repairmen || repairmen.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-inbox" style="font-size: 48px;"></i>
+                        <p class="mt-3">暂无维修人员数据</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            repairmen.forEach(repairman => {
+                html += `
+                    <div class="repairman-card">
+                        <div class="row align-items-center">
+                            <div class="col-md-2">
+                                <div class="text-center">
+                                    <i class="bi bi-person-circle" style="font-size: 3rem; color: #667eea;"></i>
+                                    <h5 class="mt-2 mb-0">${repairman.nickname}</h5>
+                                    <small class="text-muted">${repairman.username}</small>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="mb-2">
+                                    <i class="bi bi-telephone"></i> ${repairman.phone}
+                                </div>
+                                ${repairman.email ? `
+                                <div class="mb-2">
+                                    <i class="bi bi-envelope"></i> ${repairman.email}
+                                </div>
+                                ` : ''}
+                                ${repairman.department ? `
+                                <div>
+                                    <i class="bi bi-building"></i> ${repairman.department}
+                                </div>
+                                ` : ''}
+                            </div>
+                            <div class="col-md-3">
+                                ${repairman.skills ? `
+                                <div class="mb-2">
+                                    <strong>专业技能：</strong>
+                                </div>
+                                <div>
+                                    ${repairman.skills.split('\n').map(skill =>
+                                        `<span class="skill-badge">${skill}</span>`
+                                    ).join('')}
+                                </div>
+                                ` : ''}
+                            </div>
+                            <div class="col-md-2">
+                                ${repairman.workArea ? `
+                                <div class="mb-2">
+                                    <strong>负责区域：</strong>
+                                </div>
+                                <div class="text-muted small">${repairman.workArea}</div>
+                                ` : ''}
+                            </div>
+                            <div class="col-md-2 text-end">
+                                <span class="status-badge status-${repairman.status === 1 ? 'active' : 'inactive'}">
+                                    ${repairman.status === 1 ? '在职' : '离职'}
+                                </span>
+                                <div class="mt-2">
+                                    <button class="btn btn-sm btn-outline-primary action-btn" onclick="editRepairman(${repairman.id})">
+                                        <i class="bi bi-pencil"></i> 编辑
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger action-btn" onclick="deleteRepairman(${repairman.id})">
+                                        <i class="bi bi-trash"></i> 删除
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        // 加载统计数据
+        function loadStatistics() {
+            fetch('/admin/repairmen/count')
+                .then(response => response.json())
+                .then(data => {
+                    if (data && data.success) {
+                        document.getElementById('totalRepairmen').textContent = data.total || 0;
+                        document.getElementById('activeRepairmen').textContent = data.active || 0;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading statistics:', error);
+                });
+        }
+
+        // 更新分页
+        function updatePagination(total, current, size) {
+            totalPages = Math.ceil(total / size);
+            const pagination = document.getElementById('pagination');
+
+            let html = '';
+
+            // 上一页
+            html += `
+                <li class="page-item ${current === 1 ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="loadRepairmen(${current - 1})">上一页</a>
+                </li>
+            `;
+
+            // 页码
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= current - 2 && i <= current + 2)) {
+                    html += `
+                        <li class="page-item ${i === current ? 'active' : ''}">
+                            <a class="page-link" href="#" onclick="loadRepairmen(${i})">${i}</a>
+                        </li>
+                    `;
+                } else if (i === current - 3 || i === current + 3) {
+                    html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+                }
+            }
+
+            // 下一页
+            html += `
+                <li class="page-item ${current === totalPages ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="loadRepairmen(${current + 1})">下一页</a>
+                </li>
+            `;
+
+            pagination.innerHTML = html;
+        }
+
+        // 搜索维修人员
+        function searchRepairmen() {
+            loadRepairmen(1);
+        }
+
+        // 添加维修人员
+        function addRepairman() {
+            const form = document.getElementById('addRepairmanForm');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const repairmanData = {
+                username: document.getElementById('username').value,
+                password: document.getElementById('password').value,
+                nickname: document.getElementById('nickname').value,
+                phone: document.getElementById('phone').value,
+                email: document.getElementById('email').value,
+                department: document.getElementById('department').value,
+                skills: document.getElementById('skills').value,
+                workArea: document.getElementById('workArea').value
+            };
+
+            fetch('/admin/repairmen', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(repairmanData)
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast('维修人员添加成功', 'success');
+                        bootstrap.Modal.getInstance(document.getElementById('addRepairmanModal')).hide();
+                        form.reset();
+                        loadRepairmen(1);
+                    } else {
+                        showToast(data.message || '添加失败', 'danger');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error adding repairman:', error);
+                    showToast('添加失败', 'danger');
+                });
+        }
+
+        // 编辑维修人员
+        function editRepairman(repairmanId) {
+            fetch(`/admin/repairman/${repairmanId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const repairman = data.repairman;
+                        document.getElementById('editRepairmanId').value = repairman.id;
+                        document.getElementById('editUsername').value = repairman.username;
+                        document.getElementById('editNickname').value = repairman.nickname;
+                        document.getElementById('editPhone').value = repairman.phone;
+                        document.getElementById('editEmail').value = repairman.email || '';
+                        document.getElementById('editDepartment').value = repairman.department || '';
+                        document.getElementById('editSkills').value = repairman.skills || '';
+                        document.getElementById('editWorkArea').value = repairman.workArea || '';
+                        document.getElementById('editStatus').value = repairman.status;
+
+                        const modal = new bootstrap.Modal(document.getElementById('editRepairmanModal'));
+                        modal.show();
+                    } else {
+                        showToast('获取维修人员信息失败', 'danger');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error editing repairman:', error);
+                    showToast('获取维修人员信息失败', 'danger');
+                });
+        }
+
+       // 更新维修人员
+function updateRepairman() {
+    const form = document.getElementById('editRepairmanForm');
+    if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+    }
+
+    const repairmanId = document.getElementById('editRepairmanId').value;
+    const repairmanData = {
+        id: parseInt(repairmanId), // 新增：把ID加入请求体
+        nickname: document.getElementById('editNickname').value,
+        phone: document.getElementById('editPhone').value,
+        email: document.getElementById('editEmail').value,
+        department: document.getElementById('editDepartment').value,
+        skills: document.getElementById('editSkills').value,
+        workArea: document.getElementById('editWorkArea').value,
+        status: parseInt(document.getElementById('editStatus').value)
+    };
+
+    // 核心修改：路径改为 /admin/repairmen（复数，去掉URL中的ID）
+    fetch(`/admin/repairmen`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(repairmanData)
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast('维修人员更新成功', 'success');
+                bootstrap.Modal.getInstance(document.getElementById('editRepairmanModal')).hide();
+                loadRepairmen(currentPage);
+            } else {
+                showToast(data.message || '更新失败', 'danger');
+            }
+        })
+        .catch(error => {
+            console.error('Error updating repairman:', error);
+            showToast('更新失败', 'danger');
+        });
+}
+        // 删除维修人员
+        function deleteRepairman(repairmanId) {
+            // 创建自定义确认对话框
+            const confirmModal = document.createElement('div');
+            confirmModal.className = 'modal fade';
+            confirmModal.id = 'deleteRepairmanModal';
+            confirmModal.setAttribute('tabindex', '-1');
+            confirmModal.setAttribute('aria-labelledby', 'deleteRepairmanModalLabel');
+            confirmModal.setAttribute('aria-hidden', 'true');
+
+            confirmModal.innerHTML = `
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content border-0" style="border-radius: 15px; box-shadow: 0 10px 40px rgba(0,0,0,0.2);">
+                        <div class="modal-header border-0 bg-gradient-danger text-white" style="border-radius: 15px 15px 0 0;">
+                            <div class="d-flex align-items-center w-100">
+                                <i class="bi bi-person-x-fill me-3" style="font-size: 2rem;"></i>
+                                <h5 class="mb-0" id="deleteRepairmanModalLabel">确认删除维修人员</h5>
+                            </div>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body p-4">
+                            <div class="text-center mb-4">
+                                <p class="text-muted mb-3">您即将永久删除以下维修人员信息：</p>
+                                <div class="alert alert-danger border-0 mb-3" style="border-radius: 10px;">
+                                    <h6 class="alert-heading mb-3">
+                                        <i class="bi bi-person-x me-2"></i>删除详情
+                                    </h6>
+                                    <hr class="my-2">
+                                    <p class="mb-2"><strong class="text-danger">维修人员ID：</strong>${repairmanId}</p>
+                                    <p class="mb-2"><strong class="text-danger">删除内容：</strong></p>
+                                    <ul class="mb-0 ps-3 text-danger">
+                                        <li>该维修人员的所有数据将从数据库中永久删除</li>
+                                        <li>该维修人员的报修记录将同时被删除</li>
+                                        <li>该维修人员将无法登录系统</li>
+                                        <li>此操作无法撤销，请谨慎操作</li>
+                                    </ul>
+                                </div>
+                                <div class="bg-light rounded p-3">
+                                    <small class="text-muted">
+                                        <i class="bi bi-info-circle me-1"></i>
+                                        删除后，重启项目这个维修人员也不会恢复
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer border-0">
+                            <button type="button" class="btn btn-secondary btn-lg" data-bs-dismiss="modal">
+                                <i class="bi bi-x-circle me-2"></i>取消
+                            </button>
+                            <button type="button" class="btn btn-danger btn-lg" onclick="executeDeleteRepairman(${repairmanId})">
+                                <i class="bi bi-trash me-2"></i>确认删除
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // 添加到页面并显示
+            document.body.appendChild(confirmModal);
+            const modal = new bootstrap.Modal(confirmModal);
+            modal.show();
+
+            // 模态框关闭后从DOM中移除
+            confirmModal.addEventListener('hidden.bs.modal', function () {
+                document.body.removeChild(confirmModal);
+            });
+        }
+
+        // 执行删除维修人员操作
+        function executeDeleteRepairman(repairmanId) {
+            fetch(`/admin/repairmen/${repairmanId}`, {
+                method: 'DELETE'
+            })
+            .then(response => response.json())
+            .then(data => {
+                // 关闭确认对话框
+                const modal = bootstrap.Modal.getInstance(document.getElementById('deleteRepairmanModal'));
+                modal.hide();
+
+                if (data.success) {
+                    showToast('维修人员删除成功，数据已从数据库中永久删除', 'success');
+                    loadRepairmen(currentPage);
+                } else {
+                    showToast(data.message || '删除失败', 'danger');
+                }
+            })
+            .catch(error => {
+                // 关闭确认对话框
+                const modal = bootstrap.Modal.getInstance(document.getElementById('deleteRepairmanModal'));
+                modal.hide();
+
+                showToast('删除失败，请重试', 'danger');
+                console.error('Error deleting repairman:', error);
+            });
+        }
+
+        // 显示提示信息
+        function showToast(message, type = 'success') {
+            const toastHtml = `
+                <div class="toast position-fixed top-0 end-0 m-3" role="alert">
+                    <div class="toast-header bg-${type === 'success' ? 'success' : 'danger'} text-white">
+                        <i class="bi bi-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+                        <strong class="me-auto">系统提示</strong>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>
+                    </div>
+                    <div class="toast-body">
+                        ${message}
+                    </div>
+                </div>
+            `;
+
+            const toastContainer = document.createElement('div');
+            toastContainer.innerHTML = toastHtml;
+            document.body.appendChild(toastContainer);
+
+            const toastElement = toastContainer.querySelector('.toast');
+            const toast = new bootstrap.Toast(toastElement);
+            toast.show();
+
+            toastElement.addEventListener('hidden.bs.toast', () => {
+                toastContainer.remove();
+            });
+        }
+    </script>
+</body>
+</html>

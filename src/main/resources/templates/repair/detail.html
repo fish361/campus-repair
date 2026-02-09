@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>报修详情 - 校园报修系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .main-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 0;
+            margin-bottom: 30px;
+        }
+        .detail-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .status-badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 16px;
+            font-weight: 500;
+        }
+        .status-pending {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        .status-processing {
+            background-color: #cfe2ff;
+            color: #084298;
+        }
+        .status-completed {
+            background-color: #d1e7dd;
+            color: #0f5132;
+        }
+        .status-confirmed {
+            background-color: #d1e7dd;
+            color: #0f5132;
+        }
+        .info-item {
+            padding: 15px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+        .info-item:last-child {
+            border-bottom: none;
+        }
+        .info-label {
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 5px;
+        }
+        .info-value {
+            color: #6c757d;
+        }
+        .timeline {
+            position: relative;
+            padding-left: 30px;
+        }
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 10px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background-color: #e9ecef;
+        }
+        .timeline-item {
+            position: relative;
+            margin-bottom: 20px;
+        }
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -30px;
+            top: 5px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #667eea;
+            border: 2px solid white;
+        }
+        .timeline-time {
+            font-size: 14px;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+        .timeline-content {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 3px solid #667eea;
+        }
+        .action-buttons {
+            margin-top: 30px;
+        }
+        .btn-action {
+            padding: 10px 25px;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        .back-btn {
+            background-color: #6c757d;
+            color: white;
+        }
+        .back-btn:hover {
+            background-color: #5a6268;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <!-- 头部导航 -->
+    <header class="main-header">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <h1><i class="bi bi-tools"></i> 校园报修系统</h1>
+                <div class="d-flex align-items-center">
+                    <span class="me-3">欢迎，<span th:text="${user.nickname}"></span></span>
+                    <a href="/logout" class="btn btn-outline-light btn-sm">退出登录</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要内容 -->
+    <main class="container">
+        <div class="row">
+            <!-- 左侧菜单 -->
+            <div class="col-md-3">
+                <div class="card mb-4">
+                    <div class="card-header bg-primary text-white">
+                        <i class="bi bi-list-ul"></i> 功能菜单
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <a href="/" class="list-group-item list-group-item-action">
+                            <i class="bi bi-house-door"></i> 首页
+                        </a>
+                        <th:block th:if="${user.role != 'REPAIRMAN'}">
+                            <a href="/repair/submit" class="list-group-item list-group-item-action">
+                                <i class="bi bi-plus-circle"></i> 我要报修
+                            </a>
+                            <a href="/repair/my-repairs" class="list-group-item list-group-item-action">
+                                <i class="bi bi-clipboard-check"></i> 我的报修
+                            </a>
+                        </th:block>
+                        <th:block th:if="${user.role == 'REPAIRMAN'}">
+                            <a href="/repair/pending-tasks" class="list-group-item list-group-item-action">
+                                <i class="bi bi-tasks"></i> 待处理任务
+                            </a>
+                        </th:block>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧内容 -->
+            <div class="col-md-9">
+                <!-- 报修信息 -->
+                <div class="detail-card">
+                    <div class="card-header bg-primary text-white">
+                        <h2 class="mb-0">
+                            <i class="bi bi-clipboard-check"></i> 报修详情
+                        </h2>
+                    </div>
+                    <div class="card-body">
+                        <!-- 基本信息 -->
+                        <div class="row mb-4">
+                            <div class="col-md-8">
+                                <div class="info-item">
+                                    <div class="info-label">报修单号</div>
+                                    <div class="info-value" th:text="${repairOrder.orderNo}"></div>
+                                </div>
+                                <div class="info-item">
+                                    <div class="info-label">当前状态</div>
+                                    <span class="status-badge" th:classappend="'status-' + ${repairOrder.status}" th:text="${statusTextMap.get(repairOrder.status)}"></span>
+                                </div>
+                                <div class="info-item">
+                                    <div class="info-label">故障类型</div>
+                                    <div class="info-value" th:text="${repairOrder.typeName ?: '未知类型'}"></div>
+                                </div>
+                                <div class="info-item">
+                                    <div class="info-label">故障描述</div>
+                                    <div class="info-value" th:text="${repairOrder.faultDescription}"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <img th:if="${repairOrder.faultImages}" th:src="${repairOrder.faultImages.split(',')[0]}"
+                                     class="img-fluid rounded" alt="故障图片">
+                                <div th:unless="${repairOrder.faultImages}" class="text-center text-muted">
+                                    <i class="bi bi-image" style="font-size: 48px;"></i>
+                                    <p>暂无图片</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 位置信息 -->
+                        <div class="row mb-4">
+                            <div class="col-12">
+                                <h5><i class="bi bi-geo-alt"></i> 位置信息</h5>
+                                <div class="info-item">
+                                    <div class="info-label">楼宇</div>
+                                    <div class="info-value" th:text="${repairOrder.buildingName ?: '未知楼宇'}"></div>
+                                </div>
+                                <div class="info-item">
+                                    <div class="info-label">具体位置</div>
+                                    <div class="info-value" th:text="${repairOrder.locationDetail ?: '未知位置'}"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 联系信息 -->
+                        <div class="row mb-4">
+                            <div class="col-12">
+                                <h5><i class="bi bi-person"></i> 联系信息</h5>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="info-item">
+                                            <div class="info-label">联系人</div>
+                                            <div class="info-value" th:text="${repairOrder.userName}"></div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="info-item">
+                                            <div class="info-label">联系电话</div>
+                                            <div class="info-value" th:text="${repairOrder.userPhone}"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 维修信息 -->
+                        <th:block th:if="${repairOrder.repairmanName != null}">
+                            <div class="row mb-4">
+                                <div class="col-12">
+                                    <h5><i class="bi bi-wrench"></i> 维修信息</h5>
+                                    <div class="info-item">
+                                        <div class="info-label">维修人员</div>
+                                        <div class="info-value" th:text="${repairOrder.repairmanName}"></div>
+                                    </div>
+                                    <th:block th:if="${repairOrder.repairTime}">
+                                        <div class="info-item">
+                                            <div class="info-label">维修时间</div>
+                                            <div class="info-value" th:text="${#temporals.format(repairOrder.repairTime, 'yyyy-MM-dd HH:mm:ss')}"></div>
+                                        </div>
+                                    </th:block>
+                                    <th:block th:if="${repairOrder.repairContent}">
+                                        <div class="info-item">
+                                            <div class="info-label">维修内容</div>
+                                            <div class="info-value" th:text="${repairOrder.repairContent}"></div>
+                                        </div>
+                                    </th:block>
+                                    <th:block th:if="${repairOrder.repairResult}">
+                                        <div class="info-item">
+                                            <div class="info-label">处理结果</div>
+                                            <div class="info-value" th:text="${repairOrder.repairResult == 'SUCCESS' ? '维修成功' :
+                                                                   repairOrder.repairResult == 'PARTIAL' ? '部分解决' :
+                                                                   repairOrder.repairResult == 'NEED_PARTS' ? '需要零件' :
+                                                                   repairOrder.repairResult == 'REPAIRED' ? '已修复' : '未知'}"></div>
+                                        </div>
+                                    </th:block>
+                                    <th:block th:if="${repairOrder.notes}">
+                                        <div class="info-item">
+                                            <div class="info-label">备注说明</div>
+                                            <div class="info-value" th:text="${repairOrder.notes}"></div>
+                                        </div>
+                                    </th:block>
+                                </div>
+                            </div>
+                        </th:block>
+
+                        <!-- 时间线 -->
+                        <div class="mb-4">
+                            <h5><i class="bi bi-clock-history"></i> 处理进度</h5>
+                            <div class="timeline">
+                                <div class="timeline-item">
+                                    <div class="timeline-time">
+                                        <i class="bi bi-flag"></i> 提交时间
+                                    </div>
+                                    <div class="timeline-content">
+                                        <p th:text="${#temporals.format(repairOrder.submitTime, 'yyyy-MM-dd HH:mm:ss')}"></p>
+                                        <p>报修单已成功提交，等待维修人员处理</p>
+                                    </div>
+                                </div>
+
+                                <th:block th:if="${repairOrder.repairmanName != null}">
+                                    <div class="timeline-item">
+                                        <div class="timeline-time">
+                                            <i class="bi bi-person-check"></i> 接单时间
+                                        </div>
+                                        <div class="timeline-content">
+                                            <p th:text="${#temporals.format(repairOrder.repairTime, 'yyyy-MM-dd HH:mm:ss')}"></p>
+                                            <p>维修人员已接单，正在处理中</p>
+                                        </div>
+                                    </div>
+                                </th:block>
+
+                                <th:block th:if="${repairOrder.repairTime}">
+                                    <div class="timeline-item">
+                                        <div class="timeline-time">
+                                            <i class="bi bi-wrench"></i> 维修完成
+                                        </div>
+                                        <div class="timeline-content">
+                                            <p th:text="${#temporals.format(repairOrder.repairTime, 'yyyy-MM-dd HH:mm:ss')}"></p>
+                                            <p>维修工作已完成，等待确认</p>
+                                        </div>
+                                    </div>
+                                </th:block>
+
+                                <th:block th:if="${repairOrder.confirmTime}">
+                                    <div class="timeline-item">
+                                        <div class="timeline-time">
+                                            <i class="bi bi-check-circle"></i> 确认完成
+                                        </div>
+                                        <div class="timeline-content">
+                                            <p th:text="${#temporals.format(repairOrder.confirmTime, 'yyyy-MM-dd HH:mm:ss')}"></p>
+                                            <p>已确认维修完成</p>
+                                        </div>
+                                    </div>
+                                </th:block>
+                            </div>
+                        </div>
+
+                        <!-- 操作按钮 -->
+                        <div class="action-buttons">
+                            <a href="javascript:history.back()" class="btn back-btn">
+                                <i class="bi bi-arrow-left"></i> 返回
+                            </a>
+
+                            <!-- 确认完成按钮 -->
+                            <th:block th:if="${user.id == repairOrder.userId and repairOrder.status == 'COMPLETED' and !repairOrder.confirmTime}">
+                                <button class="btn btn-success btn-action" onclick="confirmRepair(${repairOrder.id})">
+                                    <i class="bi bi-check-circle"></i> 确认完成
+                                </button>
+                            </th:block>
+
+                            <!-- 接单按钮（维修人员） -->
+                            <th:block th:if="${user.role == 'REPAIRMAN' and repairOrder.status == 'PENDING'}">
+                                <button class="btn btn-primary btn-action" onclick="acceptOrder(${repairOrder.id})">
+                                    <i class="bi bi-hand-thumbs-up"></i> 接单
+                                </button>
+                            </th:block>
+
+                            <!-- 完成维修按钮（维修人员） -->
+                            <th:block th:if="${user.role == 'REPAIRMAN' and repairOrder.status == 'PROCESSING'}">
+                                <button class="btn btn-success btn-action" data-bs-toggle="modal" data-bs-target="#completeModal">
+                                    <i class="bi bi-check-circle"></i> 完成维修
+                                </button>
+                            </th:block>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 完成维修模态框 -->
+    <div class="modal fade" id="completeModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">完成维修</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="completeForm">
+                        <div class="mb-3">
+                            <label for="repairContent" class="form-label">维修内容 <span class="text-danger">*</span></label>
+                            <textarea class="form-control" id="repairContent" rows="4"
+                                    placeholder="请详细描述维修过程和内容" required></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="repairResult" class="form-label">处理结果 <span class="text-danger">*</span></label>
+                            <select class="form-select" id="repairResult" required>
+                                <option value="">请选择处理结果</option>
+                                <option value="SUCCESS">维修成功</option>
+                                <option value="PARTIAL">部分解决</option>
+                                <option value="NEED_PARTS">需要零件</option>
+                                <option value="REPAIRED">已修复</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">备注说明</label>
+                            <textarea class="form-control" id="notes" rows="3" placeholder="其他说明或建议"></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="completeRepair()">确认完成</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 提示框 -->
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+        <div id="liveToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header">
+                <i class="bi bi-info-circle"></i>
+                <strong class="me-auto">系统提示</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body" id="toastMessage">
+                操作成功！
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 显示提示信息
+        function showToast(message, type = 'success') {
+            const toastEl = document.getElementById('liveToast');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastHeader = toastEl.querySelector('.toast-header i');
+
+            toastMessage.textContent = message;
+
+            // 根据类型设置图标
+            toastHeader.className = type === 'success' ? 'bi bi-check-circle-fill text-success' : 'bi bi-exclamation-circle-fill text-danger';
+
+            const toast = new bootstrap.Toast(toastEl);
+            toast.show();
+        }
+
+        // 获取状态文本
+        function getStatusText(status) {
+            switch(status) {
+                case 'PENDING': return '待处理';
+                case 'PROCESSING': return '处理中';
+                case 'COMPLETED': return '已完成';
+                case 'CONFIRMED': return '已确认';
+                default: return '未知';
+            }
+        }
+
+        // 确认维修完成
+        function confirmRepair(id) {
+            if (!confirm('确认维修完成？')) {
+                return;
+            }
+
+            fetch(`/repair/confirm/${id}`, {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    showToast(result.message);
+                    location.reload();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            })
+            .catch(error => {
+                showToast('操作失败，请重试', 'error');
+                console.error('Error:', error);
+            });
+        }
+
+        // 接单
+        function acceptOrder(id) {
+            if (!confirm('确认接单？')) {
+                return;
+            }
+
+            fetch(`/repair/accept/${id}`, {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    showToast(result.message);
+                    location.reload();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            })
+            .catch(error => {
+                showToast('操作失败，请重试', 'error');
+                console.error('Error:', error);
+            });
+        }
+
+        // 完成维修
+        function completeRepair() {
+            const repairContent = document.getElementById('repairContent').value.trim();
+            const repairResult = document.getElementById('repairResult')?.value || '';
+            const notes = document.getElementById('notes')?.value || '';
+
+            if (!repairContent) {
+                alert('请填写维修内容');
+                return;
+            }
+
+            const id = document.getElementById('completeModal').dataset.repairId;
+            const data = {
+                repairContent: repairContent,
+                repairResult: repairResult,
+                notes: notes
+            };
+
+            fetch(`/repair/complete/${id}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    showToast(result.message);
+                    location.reload();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            })
+            .catch(error => {
+                showToast('操作失败，请重试', 'error');
+                console.error('Error:', error);
+            });
+        }
+
+        // 监听模态框事件
+        document.getElementById('completeModal').addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            if (button) {
+                const id = button.getAttribute('data-repair-id') || window.location.pathname.split('/').pop();
+                this.dataset.repairId = id;
+            }
+            document.getElementById('repairContent').value = '';
+        });
+    </script>
+</body>
+</html>

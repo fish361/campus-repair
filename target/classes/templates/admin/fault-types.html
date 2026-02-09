@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>故障类型管理 - 校园报修系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .admin-header {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+            color: white;
+            padding: 20px 0;
+            margin-bottom: 30px;
+        }
+        .content-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .search-box {
+            margin-bottom: 20px;
+        }
+        .table-hover tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+        .action-btn {
+            padding: 5px 10px;
+            margin: 0 2px;
+            font-size: 12px;
+        }
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .status-active {
+            background-color: #d1e7dd;
+            color: #0f5132;
+        }
+        .status-inactive {
+            background-color: #f8d7da;
+            color: #842029;
+        }
+        .type-icon {
+            font-size: 24px;
+            margin-right: 10px;
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <!-- 管理员头部 -->
+    <header class="admin-header">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <h1><i class="bi bi-tools"></i> 校园报修系统 - 管理后台</h1>
+                <div class="d-flex align-items-center">
+                    <span class="me-3">欢迎，<span th:text="${user.nickname}"></span></span>
+                    <a href="/logout" class="btn btn-outline-light btn-sm">退出登录</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要内容 -->
+    <main class="container">
+        <div class="row">
+            <!-- 左侧导航 -->
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <i class="bi bi-list-ul"></i> 管理菜单
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <a href="/admin" class="list-group-item list-group-item-action">
+                            <i class="bi bi-speedometer2"></i> 数据概览
+                        </a>
+                        <a href="/admin/users" class="list-group-item list-group-item-action">
+                            <i class="bi bi-people"></i> 用户管理
+                        </a>
+                        <a href="/admin/locations" class="list-group-item list-group-item-action">
+                            <i class="bi bi-building"></i> 楼宇管理
+                        </a>
+                        <a href="/admin/fault-types" class="list-group-item list-group-item-action active">
+                            <i class="bi bi-tags"></i> 故障类型
+                        </a>
+                        <a href="/admin/repairmen" class="list-group-item list-group-item-action">
+                            <i class="bi bi-tools"></i> 维修人员
+                        </a>
+                        <a href="/admin/statistics" class="list-group-item list-group-item-action">
+                            <i class="bi bi-bar-chart"></i> 统计报表
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧内容 -->
+            <div class="col-md-9">
+                <div class="content-card">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h2><i class="bi bi-tags"></i> 故障类型管理</h2>
+                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addFaultTypeModal">
+                            <i class="bi bi-plus-circle"></i> 添加类型
+                        </button>
+                    </div>
+
+                    <!-- 搜索和筛选 -->
+                    <div class="search-box">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                    <input type="text" class="form-control" id="searchInput" placeholder="搜索故障类型名称...">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <select class="form-select" id="statusFilter">
+                                    <option value="">全部状态</option>
+                                    <option value="1">启用</option>
+                                    <option value="0">停用</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-outline-primary w-100" onclick="searchFaultTypes()">
+                                    <i class="bi bi-search"></i> 搜索
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 故障类型列表 -->
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>类型图标</th>
+                                    <th>类型名称</th>
+                                    <th>类型描述</th>
+                                    <th>维修优先级</th>
+                                    <th>状态</th>
+                                    <th>维修次数</th>
+                                    <th>创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="faultTypesList">
+                                <tr>
+                                    <td colspan="9" class="text-center">
+                                        <div class="spinner-border text-primary" role="status">
+                                            <span class="visually-hidden">加载中...</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 分页 -->
+                    <nav aria-label="Page navigation">
+                        <ul class="pagination justify-content-center" id="pagination">
+                            <!-- 分页按钮将通过 JavaScript 动态生成 -->
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 添加故障类型模态框 -->
+    <div class="modal fade" id="addFaultTypeModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">添加故障类型</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addFaultTypeForm">
+                        <div class="mb-3">
+                            <label for="typeName" class="form-label">类型名称 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="typeName" required>
+                            <div class="form-text">例如：水电故障、网络故障等</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="typeIcon" class="form-label">类型图标</label>
+                            <div class="input-group">
+                                <span class="input-group-text" id="selectedIcon">💧</span>
+                                <input type="text" class="form-control" id="typeIcon" value="💧" readonly>
+                                <button class="btn btn-outline-secondary" type="button" onclick="showIconSelector()">
+                                    选择图标
+                                </button>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="description" class="form-label">类型描述 <span class="text-danger">*</span></label>
+                            <textarea class="form-control" id="description" rows="3" required></textarea>
+                            <div class="form-text">描述该类型故障的具体范围和特征</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="priority" class="form-label">维修优先级</label>
+                            <select class="form-select" id="priority">
+                                <option value="LOW">低</option>
+                                <option value="MEDIUM" selected>中</option>
+                                <option value="HIGH">高</option>
+                                <option value="URGENT">紧急</option>
+                            </select>
+                            <div class="form-text">影响故障处理的优先级</div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="addFaultType()">添加</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑故障类型模态框 -->
+    <div class="modal fade" id="editFaultTypeModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">编辑故障类型</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="editFaultTypeForm">
+                        <input type="hidden" id="editFaultTypeId">
+                        <div class="mb-3">
+                            <label for="editTypeName" class="form-label">类型名称</label>
+                            <input type="text" class="form-control" id="editTypeName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editTypeIcon" class="form-label">类型图标</label>
+                            <div class="input-group">
+                                <span class="input-group-text" id="editSelectedIcon">💧</span>
+                                <input type="text" class="form-control" id="editTypeIcon" value="💧" readonly>
+                                <button class="btn btn-outline-secondary" type="button" onclick="showEditIconSelector()">
+                                    选择图标
+                                </button>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editDescription" class="form-label">类型描述</label>
+                            <textarea class="form-control" id="editDescription" rows="3" required></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editPriority" class="form-label">维修优先级</label>
+                            <select class="form-select" id="editPriority">
+                                <option value="LOW">低</option>
+                                <option value="MEDIUM">中</option>
+                                <option value="HIGH">高</option>
+                                <option value="URGENT">紧急</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editStatus" class="form-label">状态</label>
+                            <select class="form-select" id="editStatus" required>
+                                <option value="1">启用</option>
+                                <option value="0">停用</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="updateFaultType()">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图标选择器模态框 -->
+    <div class="modal fade" id="iconSelectorModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">选择图标</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2" id="iconGrid">
+                        <!-- 图标将通过 JavaScript 动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentPage = 1;
+        const pageSize = 10;
+        let totalPages = 1;
+        let currentIconField = null;
+
+        // 图标列表
+        const icons = [
+            '💧', '🔥', '💡', '🔌', '🚽', '🪟', '🚪', '🗄️', '💻', '📱',
+            '🌡️', '❄️', '🌡️', '🔧', '🔨', '⚙️', '🔩', '🪛', '🔩', '🧰',
+            '🛠️', '🔌', '💻', '🖥️', '⌨️', '🖨️', '📺', '🔊', '📞', '🌐'
+        ];
+
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            loadFaultTypes(1);
+            initializeIconGrid();
+        });
+
+        // 初始化图标网格
+        function initializeIconGrid() {
+            const iconGrid = document.getElementById('iconGrid');
+            let html = '';
+            icons.forEach(icon => {
+                html += `
+                    <div class="col-4 col-sm-3 col-md-2">
+                        <div class="icon-item p-3 text-center border rounded cursor-pointer hover:bg-light"
+                             onclick="selectIcon('${icon}')">
+                            <span style="font-size: 24px;">${icon}</span>
+                        </div>
+                    </div>
+                `;
+            });
+            iconGrid.innerHTML = html;
+        }
+
+        // 加载故障类型列表
+        function loadFaultTypes(page) {
+            currentPage = page;
+
+            const search = document.getElementById('searchInput').value;
+            const status = document.getElementById('statusFilter').value;
+
+            const params = new URLSearchParams({
+                current: page,
+                size: pageSize
+            });
+            if (search) params.append('search', search);
+            if (status) params.append('status', status);
+
+            fetch(`/admin/fault-types/data?${params}`)
+                .then(response => response.json())
+                .then(data => {
+                    displayFaultTypes(data.records);
+                    updatePagination(data.total, data.current, data.size);
+                })
+                .catch(error => {
+                    console.error('Error loading fault types:', error);
+                });
+        }
+
+        // 显示故障类型列表
+        function displayFaultTypes(faultTypes) {
+            const tbody = document.getElementById('faultTypesList');
+
+            if (!faultTypes || faultTypes.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="text-center text-muted">暂无故障类型数据</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            let html = '';
+            faultTypes.forEach(faultType => {
+                const priorityMap = {
+                    'LOW': '低',
+                    'MEDIUM': '中',
+                    'HIGH': '高',
+                    'URGENT': '紧急'
+                };
+
+                html += `
+                    <tr>
+                        <td>${faultType.id}</td>
+                        <td>
+                            <span class="type-icon">${faultType.icon || '📌'}</span>
+                        </td>
+                        <td>${faultType.typeName}</td>
+                        <td>${faultType.description}</td>
+                        <td>
+                            <span class="badge bg-${getPriorityColor(faultType.priority)}">
+                                ${priorityMap[faultType.priority] || '中'}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="status-badge status-${faultType.status === 1 ? 'active' : 'inactive'}">
+                                ${faultType.status === 1 ? '启用' : '停用'}
+                            </span>
+                        </td>
+                        <td>${faultType.repairCount || 0}</td>
+                        <td>${new Date(faultType.createTime).toLocaleString()}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary action-btn" onclick="editFaultType(${faultType.id})">
+                                <i class="bi bi-pencil"></i> 编辑
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger action-btn" onclick="deleteFaultType(${faultType.id})">
+                                <i class="bi bi-trash"></i> 删除
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // 获取优先级颜色
+        function getPriorityColor(priority) {
+            switch(priority) {
+                case 'LOW': return 'secondary';
+                case 'MEDIUM': return 'primary';
+                case 'HIGH': return 'warning';
+                case 'URGENT': return 'danger';
+                default: return 'primary';
+            }
+        }
+
+        // 更新分页
+        function updatePagination(total, current, size) {
+            totalPages = Math.ceil(total / size);
+            const pagination = document.getElementById('pagination');
+
+            let html = '';
+
+            // 上一页
+            html += `
+                <li class="page-item ${current === 1 ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="loadFaultTypes(${current - 1})">上一页</a>
+                </li>
+            `;
+
+            // 页码
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= current - 2 && i <= current + 2)) {
+                    html += `
+                        <li class="page-item ${i === current ? 'active' : ''}">
+                            <a class="page-link" href="#" onclick="loadFaultTypes(${i})">${i}</a>
+                        </li>
+                    `;
+                } else if (i === current - 3 || i === current + 3) {
+                    html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+                }
+            }
+
+            // 下一页
+            html += `
+                <li class="page-item ${current === totalPages ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="loadFaultTypes(${current + 1})">下一页</a>
+                </li>
+            `;
+
+            pagination.innerHTML = html;
+        }
+
+        // 搜索故障类型
+        function searchFaultTypes() {
+            loadFaultTypes(1);
+        }
+
+        // 显示图标选择器
+        function showIconSelector() {
+            currentIconField = 'normal';
+            const modal = new bootstrap.Modal(document.getElementById('iconSelectorModal'));
+            modal.show();
+        }
+
+        // 显示编辑图标选择器
+        function showEditIconSelector() {
+            currentIconField = 'edit';
+            const modal = new bootstrap.Modal(document.getElementById('iconSelectorModal'));
+            modal.show();
+        }
+
+        // 选择图标
+        function selectIcon(icon) {
+            if (currentIconField === 'normal') {
+                document.getElementById('typeIcon').value = icon;
+                document.getElementById('selectedIcon').textContent = icon;
+            } else if (currentIconField === 'edit') {
+                document.getElementById('editTypeIcon').value = icon;
+                document.getElementById('editSelectedIcon').textContent = icon;
+            }
+            bootstrap.Modal.getInstance(document.getElementById('iconSelectorModal')).hide();
+        }
+
+        // 添加故障类型
+        function addFaultType() {
+            const form = document.getElementById('addFaultTypeForm');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            // 生成type_code：将 typeName 转换为下划线命名并大写
+            const typeName = document.getElementById('typeName').value;
+            const typeCode = typeName.replace(/[\s\W]+/g, '_').toUpperCase() + '_TYPE';
+
+            const faultTypeData = {
+                typeName: typeName,
+                type_code: typeCode,
+                icon: document.getElementById('typeIcon').value,
+                description: document.getElementById('description').value,
+                priority: document.getElementById('priority').value
+            };
+
+            fetch('/admin/fault-types', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(faultTypeData)
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast('故障类型添加成功', 'success');
+                        bootstrap.Modal.getInstance(document.getElementById('addFaultTypeModal')).hide();
+                        form.reset();
+                        document.getElementById('typeIcon').value = '💧';
+                        document.getElementById('selectedIcon').textContent = '💧';
+                        loadFaultTypes(1);
+                    } else {
+                        showToast(data.message || '添加失败', 'danger');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error adding fault type:', error);
+                    showToast('添加失败', 'danger');
+                });
+        }
+
+        // 编辑故障类型
+        function editFaultType(faultTypeId) {
+            fetch(`/admin/fault-types/${faultTypeId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const faultType = data.faultType;
+                        document.getElementById('editFaultTypeId').value = faultType.id;
+                        document.getElementById('editTypeName').value = faultType.typeName;
+                        document.getElementById('editTypeIcon').value = faultType.icon || '📌';
+                        document.getElementById('editSelectedIcon').textContent = faultType.icon || '📌';
+                        document.getElementById('editDescription').value = faultType.description;
+                        document.getElementById('editPriority').value = faultType.priority;
+                        document.getElementById('editStatus').value = faultType.status;
+
+                        const modal = new bootstrap.Modal(document.getElementById('editFaultTypeModal'));
+                        modal.show();
+                    } else {
+                        showToast('获取故障类型信息失败', 'danger');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error editing fault type:', error);
+                    showToast('获取故障类型信息失败', 'danger');
+                });
+        }
+
+        // 更新故障类型
+function updateFaultType() {
+    const form = document.getElementById('editFaultTypeForm');
+    if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+    }
+
+    const faultTypeId = document.getElementById('editFaultTypeId').value;
+    const faultTypeData = {
+        id: parseInt(faultTypeId), // 新增：把ID加入请求体
+        typeName: document.getElementById('editTypeName').value,
+        icon: document.getElementById('editTypeIcon').value,
+        description: document.getElementById('editDescription').value,
+        priority: document.getElementById('editPriority').value,
+        status: parseInt(document.getElementById('editStatus').value)
+    };
+
+    // 核心修改：路径改为 /admin/fault-types（去掉URL中的ID）
+    fetch(`/admin/fault-types`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(faultTypeData)
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast('故障类型更新成功', 'success');
+                bootstrap.Modal.getInstance(document.getElementById('editFaultTypeModal')).hide();
+                loadFaultTypes(currentPage);
+            } else {
+                showToast(data.message || '更新失败', 'danger');
+            }
+        })
+        .catch(error => {
+            console.error('Error updating fault type:', error);
+            showToast('更新失败', 'danger');
+        });
+}
+        // 删除故障类型
+        function deleteFaultType(faultTypeId) {
+            if (!confirm('确定要删除该故障类型吗？删除后将无法恢复！')) {
+                return;
+            }
+
+            fetch(`/admin/fault-types/${faultTypeId}`, {
+                method: 'DELETE'
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast('故障类型删除成功', 'success');
+                        loadFaultTypes(currentPage);
+                    } else {
+                        showToast(data.message || '删除失败', 'danger');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error deleting fault type:', error);
+                    showToast('删除失败', 'danger');
+                });
+        }
+
+        // 显示提示信息
+        function showToast(message, type = 'success') {
+            const toastHtml = `
+                <div class="toast position-fixed top-0 end-0 m-3" role="alert">
+                    <div class="toast-header bg-${type === 'success' ? 'success' : 'danger'} text-white">
+                        <i class="bi bi-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+                        <strong class="me-auto">系统提示</strong>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>
+                    </div>
+                    <div class="toast-body">
+                        ${message}
+                    </div>
+                </div>
+            `;
+
+            const toastContainer = document.createElement('div');
+            toastContainer.innerHTML = toastHtml;
+            document.body.appendChild(toastContainer);
+
+            const toastElement = toastContainer.querySelector('.toast');
+            const toast = new bootstrap.Toast(toastElement);
+            toast.show();
+
+            toastElement.addEventListener('hidden.bs.toast', () => {
+                toastContainer.remove();
+            });
+        }
+    </script>
+</body>
+</html>

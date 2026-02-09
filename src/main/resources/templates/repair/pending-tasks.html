@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>待处理任务 - 校园报修系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .main-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 0;
+            margin-bottom: 30px;
+        }
+        .content-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .status-pending {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        .status-processing {
+            background-color: #cfe2ff;
+            color: #084298;
+        }
+        .status-completed {
+            background-color: #d1e7dd;
+            color: #0f5132;
+        }
+        .status-confirmed {
+            background-color: #d1e7dd;
+            color: #0f5132;
+        }
+        .task-item {
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+            transition: all 0.3s ease;
+            border-left: 4px solid #ffc107;
+        }
+        .task-item:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            transform: translateY(-2px);
+        }
+        .task-item.processing {
+            border-left-color: #0d6efd;
+        }
+        .task-item.completed {
+            border-left-color: #198754;
+        }
+        .action-buttons {
+            margin-top: 15px;
+        }
+        .btn-action {
+            padding: 8px 20px;
+            font-size: 14px;
+            margin-right: 10px;
+        }
+        .no-tasks {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6c757d;
+        }
+        .no-tasks i {
+            font-size: 48px;
+            margin-bottom: 20px;
+            display: block;
+        }
+        .pagination {
+            justify-content: center;
+            margin-top: 30px;
+        }
+        .stats-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .stats-card h5 {
+            font-size: 14px;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+        .stats-card h3 {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 0;
+        }
+        .priority-high {
+            border-left-color: #dc3545 !important;
+        }
+        .priority-medium {
+            border-left-color: #ffc107 !important;
+        }
+        .priority-low {
+            border-left-color: #198754 !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- 头部导航 -->
+    <header class="main-header">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <h1><i class="bi bi-tools"></i> 校园报修系统</h1>
+                <div class="d-flex align-items-center">
+                    <span class="me-3">欢迎，<span th:text="${user.nickname}"></span></span>
+                    <a href="/logout" class="btn btn-outline-light btn-sm">退出登录</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要内容 -->
+    <main class="container">
+        <div class="row">
+            <!-- 左侧菜单 -->
+            <div class="col-md-3">
+                <div class="card mb-4">
+                    <div class="card-header bg-primary text-white">
+                        <i class="bi bi-list-ul"></i> 功能菜单
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <a href="/" class="list-group-item list-group-item-action">
+                            <i class="bi bi-house-door"></i> 首页
+                        </a>
+                        <a href="/repair/pending-tasks" class="list-group-item list-group-item-action active">
+                            <i class="bi bi-tasks"></i> 待处理任务
+                        </a>
+                    </div>
+                </div>
+
+                <!-- 统计信息 -->
+                <div class="stats-card">
+                    <h5>任务统计</h5>
+                    <h3 id="totalTasks">0</h3>
+                    <small>待处理任务数</small>
+                </div>
+
+                <!-- 任务状态统计 -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="bi bi-pie-chart"></i> 任务状态分布</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between">
+                                <span>待处理</span>
+                                <strong id="pendingCount">0</strong>
+                            </div>
+                            <div class="progress mb-2">
+                                <div class="progress-bar bg-warning" style="width: 0%" id="pendingProgress"></div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between">
+                                <span>处理中</span>
+                                <strong id="processingCount">0</strong>
+                            </div>
+                            <div class="progress mb-2">
+                                <div class="progress-bar bg-primary" style="width: 0%" id="processingProgress"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="d-flex justify-content-between">
+                                <span>已完成</span>
+                                <strong id="completedCount">0</strong>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-success" style="width: 0%" id="completedProgress"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧内容 -->
+            <div class="col-md-9">
+                <div class="content-card">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h2><i class="bi bi-tasks"></i> 待处理任务</h2>
+                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-outline-secondary active" data-filter="all">全部</button>
+                            <button type="button" class="btn btn-outline-secondary" data-filter="PENDING">待处理</button>
+                            <button type="button" class="btn btn-outline-secondary" data-filter="PROCESSING">处理中</button>
+                        </div>
+                    </div>
+
+                    <!-- 任务列表 -->
+                    <div id="tasksList">
+                        <div class="no-tasks">
+                            <i class="bi bi-inbox"></i>
+                            <h4>暂无待处理任务</h4>
+                            <p>当前没有需要处理的报修任务</p>
+                        </div>
+                    </div>
+
+                    <!-- 分页 -->
+                    <nav aria-label="Page navigation">
+                        <ul class="pagination" id="pagination">
+                            <!-- 分页将通过JavaScript动态生成 -->
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 提示框 -->
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+        <div id="liveToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header">
+                <i class="bi bi-info-circle"></i>
+                <strong class="me-auto">系统提示</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body" id="toastMessage">
+                操作成功！
+            </div>
+        </div>
+    </div>
+
+    <!-- 完成维修模态框 -->
+    <div class="modal fade" id="completeModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">完成维修</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="completeForm">
+                        <div class="mb-3">
+                            <label for="repairContent" class="form-label">维修内容 <span class="text-danger">*</span></label>
+                            <textarea class="form-control" id="repairContent" rows="4" required placeholder="请详细描述维修过程和内容"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="repairResult" class="form-label">处理结果 <span class="text-danger">*</span></label>
+                            <select class="form-select" id="repairResult" required>
+                                <option value="">请选择处理结果</option>
+                                <option value="SUCCESS">维修成功</option>
+                                <option value="PARTIAL">部分解决</option>
+                                <option value="NEED_PARTS">需要零件</option>
+                                <option value="REPAIRED">已修复</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">备注说明</label>
+                            <textarea class="form-control" id="notes" rows="3" placeholder="其他说明或建议"></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="completeRepair()">确认完成</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentPage = 1;
+        const pageSize = 10;
+        let currentFilter = 'all';
+
+        // 显示提示信息
+        function showToast(message, type = 'success') {
+            const toastEl = document.getElementById('liveToast');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastHeader = toastEl.querySelector('.toast-header i');
+
+            toastMessage.textContent = message;
+
+            // 根据类型设置图标
+            toastHeader.className = type === 'success' ? 'bi bi-check-circle-fill text-success' : 'bi bi-exclamation-circle-fill text-danger';
+
+            const toast = new bootstrap.Toast(toastEl);
+            toast.show();
+        }
+
+        // 加载任务列表
+        function loadTasks(page = 1, filter = 'all') {
+            currentPage = page;
+            currentFilter = filter;
+
+            const params = new URLSearchParams({
+                current: page,
+                size: pageSize
+            });
+
+            fetch(`/repair/pending-tasks/data?${params}`)
+                .then(response => response.json())
+                .then(data => {
+                    // 根据筛选条件过滤数据
+                    let filteredRecords = data.records;
+                    if (filter !== 'all') {
+                        filteredRecords = data.records.filter(task => task.status === filter);
+                    }
+                    displayTasks(filteredRecords);
+                    // 更新统计信息
+                    updateStats(filteredRecords);
+                })
+                .catch(error => {
+                    console.error('Error loading tasks:', error);
+                });
+        }
+
+        // 显示任务列表
+        function displayTasks(tasks) {
+            const container = document.getElementById('tasksList');
+
+            if (!tasks || tasks.length === 0) {
+                container.innerHTML = `
+                    <div class="no-tasks">
+                        <i class="bi bi-inbox"></i>
+                        <h4>暂无待处理任务</h4>
+                        <p>当前没有需要处理的报修任务</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            tasks.forEach(task => {
+                const priorityClass = getPriorityClass(task);
+                html += `
+                    <div class="task-item ${task.status.toLowerCase()} ${priorityClass}">
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <h5 class="mb-0">报修单号：${task.orderNo}</h5>
+                                    <span class="status-badge status-${task.status.toLowerCase()}">${getStatusText(task.status)}</span>
+                                </div>
+                                <p class="text-muted mb-2">
+                                    <i class="bi bi-geo-alt"></i> ${task.buildingName} - ${task.locationDetail}
+                                </p>
+                                <p class="mb-2">
+                                    <i class="bi bi-tag"></i> ${task.typeName}
+                                </p>
+                                <p class="mb-0">${task.faultDescription}</p>
+                                <div class="text-muted small mt-2">
+                                    <p><i class="bi bi-person"></i> ${task.userName} | <i class="bi bi-phone"></i> ${task.userPhone}</p>
+                                    <p><i class="bi bi-clock"></i> 提交时间：${new Date(task.submitTime).toLocaleString()}</p>
+                                </div>
+                            </div>
+                            <div class="col-md-4 text-end">
+                                <div class="action-buttons">
+                                    <a href="/repair/detail/${task.id}" class="btn btn-info btn-action">
+                                        <i class="bi bi-eye"></i> 查看详情
+                                    </a>
+                                    ${getActionButtons(task)}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        // 获取优先级样式类
+        function getPriorityClass(task) {
+            // 简单的优先级判断逻辑
+            if (task.faultTypeCode === 'ELEVATOR' || task.faultTypeCode === 'FIRE_SAFETY') {
+                return 'priority-high';
+            } else if (task.faultTypeCode === 'NETWORK' || task.faultTypeCode === 'AIR_CONDITIONER') {
+                return 'priority-medium';
+            }
+            return 'priority-low';
+        }
+
+        // 获取操作按钮
+        function getActionButtons(task) {
+            if (task.status === 'PENDING') {
+                return `<button class="btn btn-primary btn-action" onclick="acceptTask(${task.id})">
+                    <i class="bi bi-hand-thumbs-up"></i> 接单
+                </button>`;
+            } else if (task.status === 'PROCESSING') {
+                return `<button class="btn btn-success btn-action" data-bs-toggle="modal" data-bs-target="#completeModal" data-task-id="${task.id}">
+                    <i class="bi bi-check-circle"></i> 完成维修
+                </button>`;
+            }
+            return '';
+        }
+
+        // 接单
+        function acceptTask(id) {
+            if (!confirm('确认接单？')) {
+                return;
+            }
+
+            fetch(`/repair/accept/${id}`, {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    showToast(result.message);
+                    loadTasks(currentPage, currentFilter);
+                } else {
+                    showToast(result.message, 'error');
+                }
+            })
+            .catch(error => {
+                showToast('操作失败，请重试', 'error');
+                console.error('Error:', error);
+            });
+        }
+
+        // 完成维修
+        function completeRepair() {
+            const modal = bootstrap.Modal.getInstance(document.getElementById('completeModal'));
+            const form = document.getElementById('completeForm');
+
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const taskId = document.getElementById('completeModal').dataset.taskId;
+            const repairContent = document.getElementById('repairContent').value;
+            const repairResult = document.getElementById('repairResult').value;
+            const notes = document.getElementById('notes').value;
+
+            const data = {
+                repairContent: repairContent,
+                repairResult: repairResult,
+                notes: notes
+            };
+
+            fetch(`/repair/complete/${taskId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    showToast(result.message);
+                    modal.hide();
+                    form.reset();
+                    loadTasks(currentPage, currentFilter);
+                } else {
+                    showToast(result.message, 'error');
+                }
+            })
+            .catch(error => {
+                showToast('操作失败，请重试', 'error');
+                console.error('Error:', error);
+            });
+        }
+
+        // 更新分页
+        function updatePagination(total, current, size) {
+            const totalPages = Math.ceil(total / size);
+            const pagination = document.getElementById('pagination');
+
+            if (totalPages <= 1) {
+                pagination.innerHTML = '';
+                return;
+            }
+
+            let html = '';
+
+            // 上一页
+            html += `
+                <li class="page-item ${current === 1 ? 'disabled' : ''}">
+                    <a class="page-link" href="javascript:void(0)" onclick="loadTasks(${current - 1}, '${currentFilter}')">上一页</a>
+                </li>
+            `;
+
+            // 页码
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= current - 2 && i <= current + 2)) {
+                    html += `
+                        <li class="page-item ${i === current ? 'active' : ''}">
+                            <a class="page-link" href="javascript:void(0)" onclick="loadTasks(${i}, '${currentFilter}')">${i}</a>
+                        </li>
+                    `;
+                } else if (i === current - 3 || i === current + 3) {
+                    html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+                }
+            }
+
+            // 下一页
+            html += `
+                <li class="page-item ${current === totalPages ? 'disabled' : ''}">
+                    <a class="page-link" href="javascript:void(0)" onclick="loadTasks(${current + 1}, '${currentFilter}')">下一页</a>
+                </li>
+            `;
+
+            pagination.innerHTML = html;
+        }
+
+        // 更新统计信息
+        function updateStats(tasks) {
+            // 从全部数据中计算统计（使用当前页数据）
+            const stats = {
+                total: tasks.length,
+                pending: tasks.filter(t => t.status === 'PENDING').length,
+                processing: tasks.filter(t => t.status === 'PROCESSING').length,
+                completed: 0
+            };
+
+            document.getElementById('totalTasks').textContent = stats.total;
+            document.getElementById('pendingCount').textContent = stats.pending;
+            document.getElementById('processingCount').textContent = stats.processing;
+            document.getElementById('completedCount').textContent = stats.completed;
+
+            // 更新进度条
+            const total = tasks.length || 1;
+            document.getElementById('pendingProgress').style.width = `${(stats.pending / total) * 100}%`;
+            document.getElementById('processingProgress').style.width = `${(stats.processing / total) * 100}%`;
+            document.getElementById('completedProgress').style.width = '0%';
+        }
+
+        // 从后端获取完整统计数据
+        function loadStatisticsFromAPI() {
+            fetch('/repair/statistics/data')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('totalTasks').textContent = data.pendingOrders + data.processingOrders || 0;
+                    document.getElementById('pendingCount').textContent = data.pendingOrders || 0;
+                    document.getElementById('processingCount').textContent = data.processingOrders || 0;
+                    document.getElementById('completedCount').textContent = 0;
+
+                    const total = (data.pendingOrders || 0) + (data.processingOrders || 0) || 1;
+                    document.getElementById('pendingProgress').style.width = `${((data.pendingOrders || 0) / total) * 100}%`;
+                    document.getElementById('processingProgress').style.width = `${((data.processingOrders || 0) / total) * 100}%`;
+                })
+                .catch(error => {
+                    console.error('Error loading statistics:', error);
+                });
+        }
+
+        // 获取状态文本
+        function getStatusText(status) {
+            switch(status) {
+                case 'PENDING': return '待处理';
+                case 'PROCESSING': return '处理中';
+                case 'COMPLETED': return '已完成';
+                case 'CONFIRMED': return '已确认';
+                default: return '未知';
+            }
+        }
+
+        // 事件监听
+        document.addEventListener('DOMContentLoaded', () => {
+            // 筛选器按钮
+            document.querySelectorAll('[data-filter]').forEach(button => {
+                button.addEventListener('click', function() {
+                    document.querySelectorAll('[data-filter]').forEach(btn => btn.classList.remove('active'));
+                    this.classList.add('active');
+                    loadTasks(1, this.dataset.filter);
+                });
+            });
+
+            // 完成维修模态框
+            document.getElementById('completeModal').addEventListener('show.bs.modal', function(event) {
+                const button = event.relatedTarget;
+                if (button) {
+                    const taskId = button.dataset.taskId;
+                    this.dataset.taskId = taskId;
+                }
+            });
+
+            // 初始化 - 先加载统计，再加载任务列表
+            loadStatisticsFromAPI();
+            loadTasks(1, 'all');
+        });
+    </script>
+</body>
+</html>
